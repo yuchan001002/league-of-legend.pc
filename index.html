@@ -1,0 +1,3486 @@
+ <!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>소환사의 협곡 5:5 MOBA</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap');
+
+    :root {
+      --bg-dark: #070b14;
+      --panel-bg: rgba(11, 18, 32, 0.88);
+      --panel-border: rgba(200, 170, 110, 0.45);
+      --gold: #f0c96b;
+      --gold-dim: #a8873c;
+      --blue-team: #38bdf8;
+      --red-team: #f87171;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      z-index: 1;
+    }
+
+    /* ================= LOBBY OVERLAY ================= */
+    #lobbyOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at 50% 22%, rgba(28, 52, 92, 0.96), rgba(6, 10, 18, 0.99));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-y: auto;
+    }
+
+    .lobby-card {
+      width: 100%;
+      max-width: 960px;
+      background: rgba(13, 21, 38, 0.96);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      max-height: 96vh;
+      overflow-y: auto;
+    }
+
+    .lobby-header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .lobby-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: var(--gold);
+      background: rgba(240, 201, 107, 0.14);
+      border: 1px solid rgba(240, 201, 107, 0.38);
+      padding: 3px 11px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .lobby-title {
+      font-size: clamp(20px, 3.8vw, 28px);
+      font-weight: 900;
+      background: linear-gradient(135deg, #fff6d6 0%, #f0c96b 50%, #c89b3c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1.38fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 760px) {
+      .lobby-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .lobby-box {
+      background: rgba(8, 14, 26, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .lobby-box h3 {
+      font-size: 13px;
+      color: var(--gold);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 120px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(200, 170, 110, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--gold);
+    }
+
+    .team-toggle-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .team-select-btn {
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.9);
+      color: #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .team-select-btn.active-blue {
+      border-color: var(--blue-team);
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+    }
+
+    .team-select-btn.active-red {
+      border-color: var(--red-team);
+      background: rgba(248, 113, 113, 0.22);
+      color: #fca5a5;
+    }
+
+    .champ-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .champ-card {
+      background: rgba(17, 27, 48, 0.9);
+      border: 1.5px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 8px 9px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: left;
+    }
+
+    .champ-card:hover {
+      border-color: rgba(240, 201, 107, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .champ-card.selected {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, rgba(240, 201, 107, 0.22), rgba(30, 58, 138, 0.32));
+      box-shadow: 0 0 14px rgba(240, 201, 107, 0.24);
+    }
+
+    .champ-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+
+    .champ-name {
+      font-weight: 800;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .champ-role {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--gold);
+    }
+
+    .champ-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.32;
+    }
+
+    .room-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f5d37a, #c89b3c);
+      color: #0b1120;
+      box-shadow: 0 4px 16px rgba(200, 155, 60, 0.38);
+    }
+
+    .btn-blue {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #fff;
+    }
+
+    .btn-dark {
+      background: rgba(30, 41, 59, 0.92);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .room-code-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px dashed rgba(240, 201, 107, 0.55);
+      border-radius: 9px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+
+    .room-code-val {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--gold);
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .player-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.58);
+    }
+
+    .team-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .team-blue {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+    }
+
+    .team-red {
+      background: rgba(248, 113, 113, 0.2);
+      color: #fca5a5;
+    }
+
+    .lobby-cta-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .lobby-cta-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .start-btn {
+      width: 100%;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+    }
+
+    /* ================= IN-GAME HUD ================= */
+    #hudLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    #topHudBar {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      backdrop-filter: blur(8px);
+      z-index: 22;
+      max-width: 96vw;
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .blue-txt { color: var(--blue-team); }
+    .red-txt { color: var(--red-team); }
+    .gold-txt { color: var(--gold); }
+
+    .hud-mini-btn {
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(200, 170, 110, 0.4);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .hud-mini-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .hud-mini-btn.active-mode {
+      background: linear-gradient(135deg, #f5d37a, #c89b3c);
+      color: #0b1120;
+      border-color: #fef08a;
+    }
+
+    .unread-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 900;
+      min-width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 0 3px;
+    }
+
+    #floatingToggleWrap {
+      position: fixed;
+      top: 8px;
+      right: 8px;
+      z-index: 35;
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Top-Left Collapsible Room/Team Chat */
+    #chatPanel {
+      position: fixed;
+      top: 44px;
+      left: 8px;
+      width: min(268px, 66vw);
+      background: rgba(9, 15, 28, 0.85);
+      border: 1px solid rgba(200, 170, 110, 0.34);
+      border-radius: 10px;
+      padding: 7px;
+      backdrop-filter: blur(6px);
+      z-index: 23;
+    }
+
+    #chatMessages {
+      height: 76px;
+      overflow-y: auto;
+      font-size: 11px;
+      line-height: 1.38;
+      margin-bottom: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-right: 3px;
+    }
+
+    .chat-line {
+      word-break: break-word;
+      color: #e2e8f0;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 4px;
+    }
+
+    #chatInput {
+      flex: 1;
+      min-width: 0;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 6px;
+      padding: 4px 7px;
+      color: #fff;
+      font-size: 11px;
+      outline: none;
+    }
+
+    #chatSendBtn {
+      background: var(--gold);
+      color: #0f172a;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Compact Minimap (112x112) */
+    #minimapWrap {
+      position: fixed;
+      bottom: 12px;
+      right: 10px;
+      width: 112px;
+      height: 112px;
+      background: rgba(8, 14, 24, 0.92);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 22;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+    }
+
+    @media (max-width: 640px) {
+      #minimapWrap {
+        width: 104px;
+        height: 104px;
+        bottom: 84px;
+        right: 8px;
+      }
+    }
+
+    #minimapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Controls Guide Pill */
+    #controlsHintPill {
+      position: fixed;
+      top: 44px;
+      right: 8px;
+      background: rgba(11, 18, 32, 0.9);
+      border: 1px solid rgba(240, 201, 107, 0.38);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 10.5px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 21;
+      max-width: 240px;
+    }
+
+    @media (max-width: 720px) {
+      #controlsHintPill {
+        display: none !important;
+      }
+    }
+
+    #controlsHintPill button {
+      background: none;
+      border: none;
+      color: var(--gold);
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    /* Skill Tooltip */
+    #skillTooltip {
+      position: fixed;
+      bottom: 94px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(340px, 92vw);
+      background: rgba(9, 14, 26, 0.96);
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      padding: 9px 12px;
+      z-index: 28;
+      display: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+    }
+
+    #skillTooltip .tt-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #skillTooltip .tt-desc {
+      font-size: 11.5px;
+      color: #e2e8f0;
+      line-height: 1.4;
+    }
+
+    /* Ping Selector */
+    #pingSelector {
+      position: fixed;
+      top: 44px;
+      right: 10px;
+      background: rgba(9, 14, 26, 0.96);
+      border: 1.5px solid var(--gold);
+      border-radius: 12px;
+      padding: 8px;
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75);
+    }
+
+    .ping-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .ping-choice-btn {
+      background: rgba(25, 36, 58, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .ping-choice-btn:hover, .ping-choice-btn.selected {
+      border-color: var(--gold);
+      background: rgba(240, 201, 107, 0.22);
+      color: var(--gold);
+    }
+
+    /* Bottom Action & Direct PC/Mobile Skill Bar */
+    #bottomHud {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 7px 12px;
+      backdrop-filter: blur(8px);
+      z-index: 22;
+      max-width: 96vw;
+    }
+
+    .hero-mini-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 108px;
+    }
+
+    @media (max-width: 520px) {
+      .hero-mini-stats {
+        min-width: 82px;
+      }
+    }
+
+    .stat-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .bar-fill-hp {
+      height: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      width: 100%;
+      transition: width 0.1s linear;
+    }
+
+    .bar-fill-xp {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      width: 0%;
+      transition: width 0.15s ease;
+    }
+
+    .skill-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .skill-btn {
+      position: relative;
+      width: 54px;
+      height: 58px;
+      border-radius: 11px;
+      background: linear-gradient(160deg, rgba(30, 41, 59, 0.96), rgba(12, 19, 34, 0.98));
+      border: 1.5px solid rgba(200, 170, 110, 0.45);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    @media (max-width: 480px) {
+      .skill-btn {
+        width: 46px;
+        height: 52px;
+      }
+    }
+
+    .skill-btn:hover:not(.on-cooldown), .skill-btn.aiming {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(240, 201, 107, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .skill-btn:active:not(.on-cooldown) {
+      transform: scale(0.94);
+    }
+
+    .skill-btn.on-cooldown {
+      border-color: rgba(100, 116, 139, 0.35);
+      opacity: 0.72;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .skill-key {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 10px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .skill-icon {
+      font-size: 18px;
+      line-height: 1;
+      margin-top: 4px;
+    }
+
+    .skill-sub {
+      font-size: 9px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-top: 2px;
+      max-width: 46px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .skill-cd-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 8, 16, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: #f87171;
+    }
+
+    /* Shop Modal */
+    #shopModal {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(4, 8, 16, 0.74);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .shop-card {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(13, 21, 38, 0.98);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.82);
+    }
+
+    .shop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .item-card {
+      background: rgba(20, 31, 54, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .item-card:hover {
+      border-color: var(--gold);
+    }
+
+    .item-card.owned {
+      border-color: #4ade80;
+      background: rgba(22, 101, 52, 0.28);
+    }
+
+    /* End Game Modal */
+    #endModal {
+      position: fixed;
+      inset: 0;
+      z-index: 65;
+      background: rgba(4, 8, 16, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .end-card {
+      background: rgba(13, 21, 38, 0.97);
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 26px 22px;
+      text-align: center;
+      max-width: 380px;
+      width: 100%;
+    }
+
+    /* Toast */
+    #toastContainer {
+      position: fixed;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 75;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast-msg {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--gold);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Menu Hide Toggle hides top HUD, chat, minimap, bottom HUD, hint pill, and ping selector */
+    .hud-hidden #topHudBar,
+    .hud-hidden #chatPanel,
+    .hud-hidden #minimapWrap,
+    .hud-hidden #bottomHud,
+    .hud-hidden #controlsHintPill,
+    .hud-hidden #pingSelector {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="toastContainer"></div>
+
+  <!-- LOBBY OVERLAY -->
+  <div id="lobbyOverlay">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div class="lobby-badge">SUMMONER'S RIFT 5V5 · 3400×2300 ARENA · 8 CHAMPIONS</div>
+        <h1 class="lobby-title">소환사의 협곡 5:5 MOBA</h1>
+      </div>
+
+      <div class="lobby-grid">
+        <div class="lobby-box">
+          <h3><span>1. 소환사, 진영 및 챔피언 선택 (8종)</span></h3>
+          <div class="input-row">
+            <input id="nicknameInput" class="text-input" type="text" maxlength="12" placeholder="닉네임 입력" value="소환사" />
+            <div class="team-toggle-group">
+              <button id="teamBlueBtn" class="team-select-btn active-blue" type="button">블루팀</button>
+              <button id="teamRedBtn" class="team-select-btn" type="button">레드팀</button>
+            </div>
+          </div>
+          <div class="champ-grid" id="champSelectGrid"></div>
+        </div>
+
+        <div class="lobby-box">
+          <h3><span>2. 방 코드 멀티플레이</span><span id="roomStatusTag" style="font-size:11px;color:#38bdf8;">대기 중</span></h3>
+          <div class="room-actions">
+            <button id="createRoomBtn" class="btn btn-gold" type="button">방 만들기</button>
+            <input id="joinCodeInput" class="text-input" type="text" maxlength="6" placeholder="방 코드 6자리" style="text-transform:uppercase;max-width:130px;" />
+            <button id="joinRoomBtn" class="btn btn-blue" type="button">참가</button>
+          </div>
+          <div class="room-code-banner">
+            <span style="font-size:12px;color:#cbd5e1;">현재 방 코드</span>
+            <span id="currentRoomCode" class="room-code-val">SOLO5V5</span>
+            <button id="copyCodeBtn" class="btn btn-dark" type="button" style="padding:4px 9px;font-size:11px;">복사</button>
+          </div>
+          <div class="player-list" id="lobbyPlayerList"></div>
+        </div>
+      </div>
+
+      <div class="lobby-cta-row">
+        <button id="startMatchBtn" class="btn btn-gold start-btn" type="button">⚔️ 게임 시작 (5:5 협곡 입장)</button>
+        <button id="playSoloBtn" class="btn btn-blue start-btn" type="button">⚡ 솔로 플레이 바로 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hudLayer" class="hidden">
+    <div id="floatingToggleWrap" class="hud-interactive">
+      <button id="togglePingBtn" class="hud-mini-btn" type="button">📍 핑</button>
+      <button id="toggleChatBtn" class="hud-mini-btn" type="button">
+        💬 채팅
+        <span id="chatUnreadBadge" class="unread-badge">0</span>
+      </button>
+      <button id="toggleMenuBtn" class="hud-mini-btn" type="button">👁️ 메뉴 숨기기</button>
+    </div>
+
+    <div id="topHudBar" class="hud-interactive">
+      <div class="score-pill">
+        <span class="blue-txt">블루 <span id="blueKills">0</span></span>
+        <span style="color:#64748b;">vs</span>
+        <span class="red-txt">레드 <span id="redKills">0</span></span>
+      </div>
+      <span style="color:#475569;">|</span>
+      <div class="score-pill gold-txt">💰 <span id="goldDisplay">500</span>G</div>
+      <div class="score-pill" style="color:#cbd5e1;">⏱ <span id="timerDisplay">00:00</span></div>
+      <button id="openShopBtn" class="hud-mini-btn" type="button">🛒 상점</button>
+    </div>
+
+    <div id="chatPanel" class="hud-interactive">
+      <div id="chatMessages"></div>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" type="text" maxlength="80" placeholder="방/팀 채팅 입력 (Enter)..." autocomplete="off" />
+        <button id="chatSendBtn" type="submit">전송</button>
+      </form>
+    </div>
+
+    <div id="minimapWrap" class="hud-interactive">
+      <canvas id="minimapCanvas" width="112" height="112"></canvas>
+    </div>
+
+    <div id="controlsHintPill" class="hud-interactive">
+      <span><b>WASD</b> 이동 · <b>좌클릭/Space</b> 평타 · <b>Q/E/R</b> 스킬 · <b>Alt+클릭</b> 핑</span>
+      <button id="closeHintBtn" type="button" title="닫기">✕</button>
+    </div>
+
+    <div id="skillTooltip">
+      <div class="tt-title"><span id="ttName">스킬명</span><span id="ttCd" style="font-size:11px;color:#94a3b8;">쿨타임 5초</span></div>
+      <div class="tt-desc" id="ttDesc">스킬 설명</div>
+    </div>
+
+    <div id="pingSelector" class="hud-interactive">
+      <div style="font-size:11px;font-weight:800;color:var(--gold);display:flex;justify-content:space-between;align-items:center;">
+        <span>핑 종류 선택 후 맵/미니맵 클릭</span>
+        <span style="font-size:10px;color:#94a3b8;">Alt+클릭</span>
+      </div>
+      <div class="ping-choice-grid" id="pingChoices"></div>
+    </div>
+
+    <div id="bottomHud" class="hud-interactive">
+      <div class="hero-mini-stats">
+        <div class="stat-row-top">
+          <span id="hudHeroName" style="color:var(--gold);">가렌</span>
+          <span>Lv.<span id="hudLevel">1</span></span>
+        </div>
+        <div class="bar-track"><div id="hudHpBar" class="bar-fill-hp"></div></div>
+        <div class="bar-track" style="height:5px;"><div id="hudXpBar" class="bar-fill-xp"></div></div>
+        <div style="font-size:10px;color:#94a3b8;display:flex;justify-content:space-between;">
+          <span id="hudHpText">760/760</span>
+          <span>⚔️<span id="hudAdText">74</span></span>
+        </div>
+      </div>
+
+      <div class="skill-bar">
+        <button id="btnAA" class="skill-btn" type="button" data-skill="AA">
+          <span class="skill-key">SPC</span>
+          <span class="skill-icon">⚔️</span>
+          <span class="skill-sub">기본공격</span>
+          <div class="skill-cd-mask" id="cdAA"></div>
+        </button>
+        <button id="btnQ" class="skill-btn" type="button" data-skill="Q">
+          <span class="skill-key">Q</span>
+          <span class="skill-icon" id="iconQ">🗡️</span>
+          <span class="skill-sub" id="nameQ">결정타</span>
+          <div class="skill-cd-mask" id="cdQ"></div>
+        </button>
+        <button id="btnE" class="skill-btn" type="button" data-skill="E">
+          <span class="skill-key">E</span>
+          <span class="skill-icon" id="iconE">🌀</span>
+          <span class="skill-sub" id="nameE">심판회전</span>
+          <div class="skill-cd-mask" id="cdE"></div>
+        </button>
+        <button id="btnR" class="skill-btn" type="button" data-skill="R">
+          <span class="skill-key">R</span>
+          <span class="skill-icon" id="iconR">👑</span>
+          <span class="skill-sub" id="nameR">데마시아</span>
+          <div class="skill-cd-mask" id="cdR"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP MODAL -->
+  <div id="shopModal" class="hud-interactive">
+    <div class="shop-card">
+      <div class="shop-header">
+        <div>
+          <h3 style="color:var(--gold);font-size:16px;">⚔️ 협곡 상점</h3>
+          <p style="font-size:11px;color:#94a3b8;">보유 골드: <b id="shopGoldText" style="color:var(--gold);">500G</b></p>
+        </div>
+        <button id="closeShopBtn" class="btn btn-dark" type="button" style="padding:5px 10px;">닫기</button>
+      </div>
+      <div class="shop-grid" id="shopItemsGrid"></div>
+    </div>
+  </div>
+
+  <!-- END GAME MODAL -->
+  <div id="endModal" class="hud-interactive">
+    <div class="end-card">
+      <h2 id="endTitle" style="font-size:28px;font-weight:900;margin-bottom:8px;color:var(--gold);">승리!</h2>
+      <p id="endSubtitle" style="font-size:13px;color:#cbd5e1;margin-bottom:18px;">적 팀의 넥서스를 파괴했습니다.</p>
+      <button id="backLobbyBtn" class="btn btn-gold" type="button" style="width:100%;padding:12px;">로비로 돌아가기</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ================= SAFE HELPERS & SINGLE-SOUND CONTROLLER =================
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function toast(msg) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'toast-msg';
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 2000);
+      }
+
+      let audioCtx = null;
+      let activeOsc = null;
+      let activeGain = null;
+      let activeSoundTimer = null;
+      let lastSoundStartMs = 0;
+      const MIN_SOUND_INTERVAL_MS = 240;
+
+      function stopCurrentAlertSound() {
+        if (activeSoundTimer) {
+          clearTimeout(activeSoundTimer);
+          activeSoundTimer = null;
+        }
+        if (activeOsc) {
+          try { activeOsc.stop(); } catch (e) {}
+          try { activeOsc.disconnect(); } catch (e) {}
+          activeOsc = null;
+        }
+        if (activeGain) {
+          try { activeGain.disconnect(); } catch (e) {}
+          activeGain = null;
+        }
+      }
+
+      function playPingSound(freq) {
+        try {
+          const nowMs = performance.now();
+          if (nowMs - lastSoundStartMs < MIN_SOUND_INTERVAL_MS || activeOsc !== null) {
+            return;
+          }
+
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+
+          stopCurrentAlertSound();
+          lastSoundStartMs = nowMs;
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const baseFreq = freq || 660;
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.24, now + 0.11);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.08, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.19);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          activeOsc = osc;
+          activeGain = gain;
+
+          osc.onended = () => {
+            if (activeOsc === osc) {
+              activeOsc = null;
+              activeGain = null;
+            }
+          };
+
+          osc.start(now);
+          osc.stop(now + 0.2);
+
+          activeSoundTimer = setTimeout(() => {
+            stopCurrentAlertSound();
+          }, 220);
+        } catch (e) {
+          stopCurrentAlertSound();
+        }
+      }
+
+      const PING_TYPES = {
+        danger: { id: 'danger', label: '주의/위험', icon: '⚠️', color: '#f87171', freq: 520 },
+        attack: { id: 'attack', label: '공격/집결', icon: '⚔️', color: '#fb923c', freq: 740 },
+        move:   { id: 'move',   label: '여기 이동', icon: '📍', color: '#38bdf8', freq: 620 },
+        mia:    { id: 'mia',    label: '적 실종',   icon: '❓', color: '#facc15', freq: 840 }
+      };
+
+      // ================= 8 CHAMPIONS ROSTER =================
+      const CHAMPIONS = {
+        garen: {
+          id: 'garen',
+          name: '가렌',
+          role: '전사',
+          desc: '대검을 휘두르는 근접 기사. 높은 체력과 처형 궁극기 보유.',
+          hp: 760,
+          ad: 74,
+          speed: 228,
+          range: 92,
+          color: '#2563eb',
+          accent: '#facc15',
+          weapon: 'greatsword',
+          skills: {
+            Q: { name: '결정타', icon: '🗡️', cd: 5.2, range: 290, type: 'line', desc: '전방으로 검기를 날려 관통 피해(150% AD)를 입히고 이동속도가 증가합니다.' },
+            E: { name: '심판회전', icon: '🌀', cd: 6.8, range: 155, type: 'aoe', desc: '주변 적들에게 대검 회오리를 일으켜 광역 피해(150% AD)와 보호막을 얻습니다.' },
+            R: { name: '데마시아', icon: '👑', cd: 15.5, range: 320, type: 'target', desc: '대상 위치에 거대한 빛의 검을 내리꽂아 잃은 체력 비례 처형 피해를 줍니다.' }
+          }
+        },
+        lux: {
+          id: 'lux',
+          name: '럭스',
+          role: '마법사',
+          desc: '빛의 지팡이를 다루는 원거리 포킹 마법사.',
+          hp: 580,
+          ad: 66,
+          speed: 218,
+          range: 265,
+          color: '#eab308',
+          accent: '#fef08a',
+          weapon: 'staff',
+          skills: {
+            Q: { name: '빛의속박', icon: '✨', cd: 4.8, range: 430, type: 'line', desc: '직선으로 빛의 구체를 발사해 경로상 적에게 강력한 마법 피해를 입힙니다.' },
+            E: { name: '광휘폭발', icon: '💫', cd: 6.4, range: 370, type: 'aoe', desc: '지정 지점에 빛의 특이점을 폭발시켜 범위 내 모든 적을 타격합니다.' },
+            R: { name: '최후섬광', icon: '🌟', cd: 14.0, range: 580, type: 'line', desc: '초장거리 거대 레이저 광선을 발사해 직선상의 모든 적을 불태웁니다.' }
+          }
+        },
+        zed: {
+          id: 'zed',
+          name: '제드',
+          role: '암살자',
+          desc: '쌍수 그림자 단검으로 순식간에 폭딜을 넣는 암살자.',
+          hp: 620,
+          ad: 82,
+          speed: 248,
+          range: 98,
+          color: '#dc2626',
+          accent: '#f87171',
+          weapon: 'daggers',
+          skills: {
+            Q: { name: '예리표창', icon: '🥷', cd: 4.5, range: 385, type: 'line', desc: '그림자 표창을 고속 투척해 적에게 날카로운 관통 피해를 입힙니다.' },
+            E: { name: '그림자베기', icon: '🌑', cd: 5.8, range: 165, type: 'aoe', desc: '쌍수 단검을 빠르게 회전시켜 주변 적들을 베어버립니다.' },
+            R: { name: '죽음표식', icon: '☠️', cd: 14.5, range: 335, type: 'target', desc: '적에게 그림자 표식을 터뜨려 막대한 암살 피해를 입힙니다.' }
+          }
+        },
+        ashe: {
+          id: 'ashe',
+          name: '애쉬',
+          role: '원딜',
+          desc: '서리 활로 원거리에서 지속적으로 화살을 퍼붓는 궁수.',
+          hp: 590,
+          ad: 76,
+          speed: 226,
+          range: 285,
+          color: '#06b6d4',
+          accent: '#bae6fd',
+          weapon: 'bow',
+          skills: {
+            Q: { name: '일제사격', icon: '🏹', cd: 4.8, range: 410, type: 'line', desc: '전방으로 날카로운 서리 화살 다발을 발사해 적들을 관통합니다.' },
+            E: { name: '서리폭풍', icon: '❄️', cd: 6.8, range: 350, type: 'aoe', desc: '목표 지점에 얼음 화살 비를 내려 광역 피해를 입힙니다.' },
+            R: { name: '수정화살', icon: '🧊', cd: 15.0, range: 600, type: 'line', desc: '거대한 마법의 수정 화살을 날려 적중 경로에 치명적인 피해를 줍니다.' }
+          }
+        },
+        darius: {
+          id: 'darius',
+          name: '다리우스',
+          role: '돌격전사',
+          desc: '거대한 전투 도끼로 적진을 학살하고 체력을 회복하는 폭군.',
+          hp: 780,
+          ad: 80,
+          speed: 222,
+          range: 96,
+          color: '#991b1b',
+          accent: '#fb923c',
+          weapon: 'axe',
+          skills: {
+            Q: { name: '학살회전', icon: '🪓', cd: 5.4, range: 175, type: 'aoe', desc: '거대 도끼를 크게 휘둘러 주변 적에게 광역 피해를 주고 체력을 회복합니다.' },
+            E: { name: '포획강타', icon: '⛓️', cd: 7.2, range: 300, type: 'line', desc: '전방으로 도끼 갈고리를 뻗어 경로의 적들에게 큰 피해를 입힙니다.' },
+            R: { name: '녹서스단두대', icon: '🩸', cd: 15.0, range: 310, type: 'target', desc: '공중으로 도약해 도끼로 내려찍어 잃은 체력 비례 처형 피해를 줍니다.' }
+          }
+        },
+        ahri: {
+          id: 'ahri',
+          name: '아리',
+          role: '암살메이지',
+          desc: '여우 구슬과 혼령 질주로 기동성과 폭딜을 겸비한 구미호.',
+          hp: 585,
+          ad: 70,
+          speed: 240,
+          range: 260,
+          color: '#db2777',
+          accent: '#f472b6',
+          weapon: 'orb',
+          skills: {
+            Q: { name: '현혹구슬', icon: '🔮', cd: 4.8, range: 420, type: 'line', desc: '영혼의 구슬을 던져 직선상의 적들에게 마법 관통 피해를 입힙니다.' },
+            E: { name: '매혹입맞춤', icon: '💖', cd: 6.5, range: 355, type: 'aoe', desc: '지정한 위치에 여우불 폭발을 일으켜 범위 내 적을 불태웁니다.' },
+            R: { name: '혼령질주', icon: '🦊', cd: 14.0, range: 470, type: 'line', desc: '여우불 정수를 전방으로 쏟아부어 모든 적을 꿰뚫습니다.' }
+          }
+        },
+        leesin: {
+          id: 'leesin',
+          name: '리 신',
+          role: '기동전사',
+          desc: '음파와 용의 분노로 적을 타격하는 눈먼 수도승.',
+          hp: 685,
+          ad: 78,
+          speed: 244,
+          range: 90,
+          color: '#d97706',
+          accent: '#fde047',
+          weapon: 'fist',
+          skills: {
+            Q: { name: '음파공명', icon: '🔥', cd: 4.6, range: 390, type: 'line', desc: '기공 음파를 날려 직선상의 적들에게 강한 물리 피해를 입힙니다.' },
+            E: { name: '폭풍방호', icon: '⚡', cd: 6.0, range: 165, type: 'aoe', desc: '지면을 강타해 충격파로 주변 적을 타격하고 보호막을 두릅니다.' },
+            R: { name: '용의분노', icon: '🐉', cd: 14.5, range: 315, type: 'target', desc: '강력한 돌려차기로 용의 일격을 폭발시켜 치명적인 피해를 줍니다.' }
+          }
+        },
+        jinx: {
+          id: 'jinx',
+          name: '징크스',
+          role: '폭파원딜',
+          desc: '미니건과 초강력 로켓포로 전장을 초토화하는 난폭한 원딜.',
+          hp: 575,
+          ad: 79,
+          speed: 228,
+          range: 290,
+          color: '#7c3aed',
+          accent: '#c084fc',
+          weapon: 'launcher',
+          skills: {
+            Q: { name: '빠직레이저', icon: '⚡', cd: 5.0, range: 425, type: 'line', desc: '전기 충격파를 직선으로 발사해 적중 대상에게 큰 피해를 입힙니다.' },
+            E: { name: '와작폭탄', icon: '💣', cd: 7.0, range: 360, type: 'aoe', desc: '지정한 구역에 화염 수류탄을 투척해 광역 폭발 피해를 줍니다.' },
+            R: { name: '초강력로켓', icon: '🚀', cd: 15.0, range: 620, type: 'line', desc: '초장거리 로켓 탄두를 발사해 경로상의 적들을 초토화합니다.' }
+          }
+        }
+      };
+
+      const SHOP_ITEMS = [
+        { id: 'bf', name: 'B.F. 대검', cost: 350, ad: 24, hp: 0, speed: 0, desc: '공격력 +24' },
+        { id: 'belt', name: '거인의 허리띠', cost: 320, ad: 0, hp: 220, speed: 0, desc: '최대 체력 +220' },
+        { id: 'boots', name: '광전사의 군화', cost: 280, ad: 10, hp: 0, speed: 34, desc: '이동속도 +34, 공격력 +10' },
+        { id: 'trinity', name: '삼위일체', cost: 650, ad: 32, hp: 180, speed: 22, desc: '공격력 +32, 체력 +180, 이속 +22' },
+        { id: 'ie', name: '무한의 대검', cost: 720, ad: 52, hp: 0, speed: 0, desc: '공격력 +52 (치명 강타)' },
+        { id: 'warmog', name: '워모그의 갑옷', cost: 680, ad: 0, hp: 460, speed: 12, desc: '최대 체력 +460, 이속 +12' }
+      ];
+
+      // ================= EXPANDED ARENA CONSTANTS (3400 x 2300) =================
+      const WORLD_WIDTH = 3400;
+      const WORLD_HEIGHT = 2300;
+      const MID_Y = WORLD_HEIGHT / 2;
+      const TOP_LANE_Y = 380;
+      const BOT_LANE_Y = WORLD_HEIGHT - 380;
+
+      const state = {
+        gameActive: false,
+        screen: 'lobby',
+        roomCode: 'SOLO5V5',
+        nickname: '소환사',
+        selectedChamp: 'garen',
+        selectedTeam: 'blue',
+        clientId: 'p_' + Math.random().toString(36).slice(2, 8),
+        lobbyPlayers: [],
+        channel: null,
+
+        heroes: [],
+        minions: [],
+        turrets: [],
+        nexuses: [],
+        projectiles: [],
+        particles: [],
+        slashEffects: [],
+        floatingTexts: [],
+        pings: [],
+
+        myHeroId: null,
+        blueKills: 0,
+        redKills: 0,
+        matchTime: 0,
+        lastWaveTime: -99,
+        shakeTime: 0,
+        shakeIntensity: 0,
+
+        camX: 0,
+        camY: MID_Y - 400,
+        keys: {},
+        mouseWorld: { x: 500, y: MID_Y },
+        mouseScreen: { x: 0, y: 0 },
+        aimingSkill: null,
+        pingMode: false,
+        selectedPingType: 'danger',
+        chatOpen: true,
+        unreadChat: 0,
+        hudHidden: false,
+        ownedItems: new Set()
+      };
+
+      // ================= HIGH-DPI CANVAS & TERRAIN PATTERN =================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const minimapCanvas = document.getElementById('minimapCanvas');
+      const mctx = minimapCanvas.getContext('2d');
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const grassTile = document.createElement('canvas');
+      grassTile.width = 256;
+      grassTile.height = 256;
+      (function buildGrassTile() {
+        const gctx = grassTile.getContext('2d');
+        gctx.fillStyle = '#0e1e18';
+        gctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 420; i++) {
+          const x = (i * 73) % 256;
+          const y = (i * 137) % 256;
+          gctx.fillStyle = i % 3 === 0 ? 'rgba(34, 197, 94, 0.07)' : (i % 2 === 0 ? 'rgba(6, 78, 59, 0.18)' : 'rgba(15, 23, 42, 0.15)');
+          gctx.fillRect(x, y, 4, 4);
+        }
+        gctx.strokeStyle = 'rgba(74, 222, 128, 0.08)';
+        gctx.lineWidth = 1;
+        for (let i = 0; i < 85; i++) {
+          const bx = (i * 53) % 250;
+          const by = (i * 97) % 250;
+          gctx.beginPath();
+          gctx.moveTo(bx, by);
+          gctx.lineTo(bx + 2, by - 6);
+          gctx.stroke();
+        }
+      })();
+      let grassPattern = null;
+
+      function resizeCanvas() {
+        viewW = Math.max(320, window.innerWidth);
+        viewH = Math.max(240, window.innerHeight);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        grassPattern = ctx.createPattern(grassTile, 'repeat');
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ================= LOBBY & MULTIPLAYER CHANNEL =================
+      function initLobby() {
+        const grid = document.getElementById('champSelectGrid');
+        grid.innerHTML = '';
+        Object.values(CHAMPIONS).forEach((c) => {
+          const card = document.createElement('div');
+          card.className = 'champ-card' + (state.selectedChamp === c.id ? ' selected' : '');
+          card.innerHTML = `
+            <div class="champ-top">
+              <span class="champ-name">${escapeHtml(c.name)}</span>
+              <span class="champ-role">${escapeHtml(c.role)}</span>
+            </div>
+            <div class="champ-desc">${escapeHtml(c.desc)}</div>
+          `;
+          card.addEventListener('click', () => {
+            state.selectedChamp = c.id;
+            initLobby();
+            syncLobbyPresence();
+          });
+          grid.appendChild(card);
+        });
+        renderLobbyPlayers();
+      }
+
+      function setTeamSelection(team) {
+        state.selectedTeam = team === 'red' ? 'red' : 'blue';
+        document.getElementById('teamBlueBtn').classList.toggle('active-blue', state.selectedTeam === 'blue');
+        document.getElementById('teamRedBtn').classList.toggle('active-red', state.selectedTeam === 'red');
+        syncLobbyPresence();
+      }
+
+      function setupChannel(code) {
+        if (state.channel) {
+          try { state.channel.close(); } catch (e) {}
+        }
+        state.roomCode = code;
+        document.getElementById('currentRoomCode').textContent = code;
+
+        if ('BroadcastChannel' in window) {
+          state.channel = new BroadcastChannel('moba_room_' + code);
+          state.channel.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || !msg.type) return;
+            if (msg.type === 'lobby_join') {
+              upsertLobbyPlayer(msg.player);
+              syncLobbyPresence();
+            } else if (msg.type === 'lobby_sync') {
+              upsertLobbyPlayer(msg.player);
+            } else if (msg.type === 'start_match') {
+              if (!state.gameActive && state.screen === 'lobby') {
+                startMatch(true, false);
+              }
+            } else if (msg.type === 'chat') {
+              addChatMessage(msg.sender, msg.text, msg.team);
+            } else if (msg.type === 'ping') {
+              receivePing(msg.ping, false);
+            }
+          };
+        }
+
+        syncLobbyPresence();
+      }
+
+      function upsertLobbyPlayer(p) {
+        if (!p || !p.id) return;
+        const idx = state.lobbyPlayers.findIndex((x) => x.id === p.id);
+        if (idx >= 0) state.lobbyPlayers[idx] = p;
+        else state.lobbyPlayers.push(p);
+        renderLobbyPlayers();
+      }
+
+      function syncLobbyPresence() {
+        const nick = (document.getElementById('nicknameInput').value || '소환사').trim();
+        state.nickname = nick;
+        const me = {
+          id: state.clientId,
+          name: nick,
+          champ: state.selectedChamp,
+          team: state.selectedTeam
+        };
+        upsertLobbyPlayer(me);
+        if (state.channel) {
+          try {
+            state.channel.postMessage({ type: 'lobby_sync', player: me });
+          } catch (e) {}
+        }
+      }
+
+      function renderLobbyPlayers() {
+        const list = document.getElementById('lobbyPlayerList');
+        list.innerHTML = '';
+        state.lobbyPlayers.forEach((p) => {
+          const champObj = CHAMPIONS[p.champ] || CHAMPIONS.garen;
+          const row = document.createElement('div');
+          row.className = 'player-item';
+          row.innerHTML = `
+            <span><b>${escapeHtml(p.name)}</b> <span style="color:#94a3b8;">(${escapeHtml(champObj.name)})</span></span>
+            <span class="team-tag ${p.team === 'blue' ? 'team-blue' : 'team-red'}">${p.team === 'blue' ? '블루팀' : '레드팀'}</span>
+          `;
+          list.appendChild(row);
+        });
+      }
+
+      function hideLobbyShowGame() {
+        const lobby = document.getElementById('lobbyOverlay');
+        const hud = document.getElementById('hudLayer');
+        const endModal = document.getElementById('endModal');
+
+        if (lobby) {
+          lobby.style.display = 'none';
+          lobby.classList.add('hidden');
+        }
+        if (endModal) {
+          endModal.style.display = 'none';
+        }
+        if (hud) {
+          hud.classList.remove('hidden');
+          hud.style.display = 'block';
+        }
+
+        resizeCanvas();
+        state.screen = 'game';
+        state.gameActive = true;
+      }
+
+      function showLobbyHideGame() {
+        const lobby = document.getElementById('lobbyOverlay');
+        const hud = document.getElementById('hudLayer');
+        const endModal = document.getElementById('endModal');
+
+        stopCurrentAlertSound();
+        state.gameActive = false;
+        state.screen = 'lobby';
+        state.aimingSkill = null;
+        hideSkillTooltip();
+
+        if (endModal) endModal.style.display = 'none';
+        if (hud) {
+          hud.style.display = 'none';
+          hud.classList.add('hidden');
+        }
+        if (lobby) {
+          lobby.classList.remove('hidden');
+          lobby.style.display = 'flex';
+        }
+      }
+
+      // ================= ROOM/TEAM CHAT (NO FRIEND CHAT) =================
+      function addChatMessage(sender, text, team) {
+        const box = document.getElementById('chatMessages');
+        if (!box) return;
+        const line = document.createElement('div');
+        line.className = 'chat-line';
+        const color = team === 'blue' ? '#38bdf8' : (team === 'red' ? '#f87171' : '#f0c96b');
+        line.innerHTML = `<b style="color:${color};">[${escapeHtml(sender)}]</b> ${escapeHtml(text)}`;
+        box.appendChild(line);
+        box.scrollTop = box.scrollHeight;
+
+        if (!state.chatOpen) {
+          state.unreadChat += 1;
+          const badge = document.getElementById('chatUnreadBadge');
+          if (badge) {
+            badge.textContent = String(state.unreadChat);
+            badge.style.display = 'flex';
+          }
+        }
+      }
+
+      function aiChatReply(userText) {
+        const replies = [
+          '미드 라인 같이 밀어요!',
+          '궁극기 쿨 돌았습니다. 한타 각 보죠!',
+          '적 챔피언 체력 낮아요, 지금 들어가요!',
+          '3400 넓은 협곡 시야 장악하면서 포탑 밀어요!'
+        ];
+        const me = getMyHero();
+        const myTeam = me ? me.team : 'blue';
+        const allies = state.heroes.filter((h) => h.team === myTeam && !h.isMe);
+        if (!allies.length) return;
+        const speaker = allies[Math.floor(Math.random() * allies.length)];
+        const reply = userText.includes('안녕') ? '안녕하세요! 이번 판 꼭 이깁시다!' : replies[Math.floor(Math.random() * replies.length)];
+        setTimeout(() => {
+          if (state.gameActive && state.screen === 'game') {
+            addChatMessage(speaker.name, reply, myTeam);
+          }
+        }, 700);
+      }
+
+      // ================= ENTITY CREATION & MATCH START =================
+      function createHero(opts) {
+        const spec = CHAMPIONS[opts.champ] || CHAMPIONS.garen;
+        return {
+          id: opts.id,
+          name: opts.name,
+          team: opts.team,
+          champId: spec.id,
+          isMe: !!opts.isMe,
+          x: opts.x,
+          y: opts.y,
+          facing: opts.team === 'blue' ? 0 : Math.PI,
+          radius: 23,
+          hp: spec.hp,
+          maxHp: spec.hp,
+          ad: spec.ad,
+          speed: spec.speed,
+          range: spec.range,
+          level: 1,
+          xp: 0,
+          gold: 500,
+          dead: false,
+          respawnTimer: 0,
+          aaCd: 0,
+          cds: { Q: 0, E: 0, R: 0 },
+          shield: 0,
+          buffSpeedTimer: 0,
+          walkPhase: Math.random() * Math.PI * 2,
+          attackAnim: 0,
+          hitFlash: 0
+        };
+      }
+
+      function startMatch(fromRemote, isSoloQuick) {
+        syncLobbyPresence();
+
+        state.heroes = [];
+        state.minions = [];
+        state.turrets = [];
+        state.nexuses = [];
+        state.projectiles = [];
+        state.particles = [];
+        state.slashEffects = [];
+        state.floatingTexts = [];
+        state.pings = [];
+        state.blueKills = 0;
+        state.redKills = 0;
+        state.matchTime = 0;
+        state.lastWaveTime = -99;
+        state.shakeTime = 0;
+        state.shakeIntensity = 0;
+        state.ownedItems.clear();
+        state.aimingSkill = null;
+        state.pingMode = false;
+        state.myHeroId = state.clientId;
+        hideSkillTooltip();
+
+        document.getElementById('pingSelector').style.display = 'none';
+        document.getElementById('togglePingBtn').classList.remove('active-mode');
+
+        const champKeys = Object.keys(CHAMPIONS);
+        const myTeam = isSoloQuick ? 'blue' : state.selectedTeam;
+        const myChamp = state.selectedChamp;
+        const myNick = state.nickname || '소환사';
+
+        const humans = isSoloQuick
+          ? [{ id: state.clientId, name: myNick, champ: myChamp, team: myTeam }]
+          : (state.lobbyPlayers.length ? state.lobbyPlayers : [{ id: state.clientId, name: myNick, champ: myChamp, team: myTeam }]);
+
+        humans.forEach((p, idx) => {
+          const team = p.team === 'red' ? 'red' : 'blue';
+          const isMe = p.id === state.clientId;
+          state.heroes.push(createHero({
+            id: p.id,
+            name: p.name,
+            team,
+            champ: isMe ? myChamp : p.champ,
+            isMe,
+            x: team === 'blue' ? 280 : WORLD_WIDTH - 280,
+            y: MID_Y + ((idx % 5) - 2) * 72
+          }));
+        });
+
+        const blueCount = state.heroes.filter((h) => h.team === 'blue').length;
+        const redCount = state.heroes.filter((h) => h.team === 'red').length;
+
+        for (let i = blueCount; i < 5; i++) {
+          const cKey = champKeys[i % champKeys.length];
+          state.heroes.push(createHero({
+            id: 'bot_blue_' + i,
+            name: '아군 ' + CHAMPIONS[cKey].name,
+            team: 'blue',
+            champ: cKey,
+            isMe: false,
+            x: 300,
+            y: MID_Y + (i - 2) * 76
+          }));
+        }
+
+        for (let i = redCount; i < 5; i++) {
+          const cKey = champKeys[(i + 3) % champKeys.length];
+          state.heroes.push(createHero({
+            id: 'bot_red_' + i,
+            name: '적군 ' + CHAMPIONS[cKey].name,
+            team: 'red',
+            champ: cKey,
+            isMe: false,
+            x: WORLD_WIDTH - 300,
+            y: MID_Y + (i - 2) * 76
+          }));
+        }
+
+        const turretDefs = [
+          { team: 'blue', x: 960, y: MID_Y },
+          { team: 'blue', x: 1460, y: MID_Y },
+          { team: 'red', x: WORLD_WIDTH - 1460, y: MID_Y },
+          { team: 'red', x: WORLD_WIDTH - 960, y: MID_Y },
+          { team: 'blue', x: 1120, y: TOP_LANE_Y },
+          { team: 'red', x: WORLD_WIDTH - 1120, y: TOP_LANE_Y },
+          { team: 'blue', x: 1120, y: BOT_LANE_Y },
+          { team: 'red', x: WORLD_WIDTH - 1120, y: BOT_LANE_Y }
+        ];
+
+        turretDefs.forEach((tp, idx) => {
+          state.turrets.push({
+            id: 'turret_' + idx,
+            team: tp.team,
+            x: tp.x,
+            y: tp.y,
+            radius: 35,
+            hp: 1700,
+            maxHp: 1700,
+            ad: 118,
+            range: 310,
+            aaCd: 0,
+            hitFlash: 0
+          });
+        });
+
+        state.nexuses.push(
+          { id: 'nexus_blue', team: 'blue', x: 200, y: MID_Y, radius: 48, hp: 2600, maxHp: 2600, hitFlash: 0 },
+          { id: 'nexus_red', team: 'red', x: WORLD_WIDTH - 200, y: MID_Y, radius: 48, hp: 2600, maxHp: 2600, hitFlash: 0 }
+        );
+
+        const me = getMyHero();
+        if (me) {
+          state.camX = Math.max(0, Math.min(WORLD_WIDTH - viewW, me.x - viewW / 2));
+          state.camY = Math.max(0, Math.min(WORLD_HEIGHT - viewH, me.y - viewH / 2));
+        }
+
+        hideLobbyShowGame();
+        updateSkillBarLabels();
+        spawnMinionWave();
+        addChatMessage('시스템', '협곡(3400×2300) 매치가 시작되었습니다! WASD 이동, 좌클릭/Space 평타, Q/E/R 스킬, Alt+클릭 핑!', 'system');
+
+        if (!fromRemote && !isSoloQuick && state.channel) {
+          try {
+            state.channel.postMessage({ type: 'start_match' });
+          } catch (e) {}
+        }
+      }
+
+      function getMyHero() {
+        return state.heroes.find((h) => h.id === state.myHeroId) || state.heroes.find((h) => h.isMe) || state.heroes[0];
+      }
+
+      function describeMapSector(x, y) {
+        const ratioX = x / WORLD_WIDTH;
+        const zone = ratioX < 0.34 ? '블루 진영' : (ratioX > 0.66 ? '레드 진영' : '중앙 강가');
+        const lane = Math.abs(y - MID_Y) < 190 ? '미드 라인' : (y < MID_Y ? '상단 라인' : '하단 라인');
+        return `${zone} ${lane}`;
+      }
+
+      function emitPing(wx, wy, typeKey) {
+        if (!state.gameActive || state.screen !== 'game') return;
+        const clampedX = Math.max(50, Math.min(WORLD_WIDTH - 50, wx));
+        const clampedY = Math.max(50, Math.min(WORLD_HEIGHT - 50, wy));
+        const spec = PING_TYPES[typeKey] || PING_TYPES.danger;
+        const me = getMyHero();
+        const sender = me ? me.name : state.nickname;
+        const team = me ? me.team : 'blue';
+
+        const pingObj = {
+          id: 'ping_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          x: clampedX,
+          y: clampedY,
+          type: spec.id,
+          label: spec.label,
+          icon: spec.icon,
+          color: spec.color,
+          freq: spec.freq,
+          sender,
+          team,
+          life: 3.5,
+          maxLife: 3.5
+        };
+
+        receivePing(pingObj, true);
+        if (state.channel) {
+          try {
+            state.channel.postMessage({ type: 'ping', ping: pingObj });
+          } catch (e) {}
+        }
+      }
+
+      function receivePing(pingObj, isLocal) {
+        if (!pingObj || typeof pingObj.x !== 'number' || typeof pingObj.y !== 'number') return;
+        state.pings.push({
+          ...pingObj,
+          life: pingObj.life || 3.5,
+          maxLife: pingObj.maxLife || 3.5
+        });
+        playPingSound(pingObj.freq || 660);
+        const sector = describeMapSector(pingObj.x, pingObj.y);
+        addChatMessage(pingObj.sender || '아군', `${pingObj.icon || '📍'} [${pingObj.label || '핑'}] — ${sector}`, pingObj.team || 'blue');
+        if (isLocal) {
+          toast(`${pingObj.icon} ${pingObj.label} 핑 (${sector})`);
+        }
+      }
+
+      function updateSkillBarLabels() {
+        const me = getMyHero();
+        if (!me) return;
+        const spec = CHAMPIONS[me.champId];
+        document.getElementById('hudHeroName').textContent = spec.name;
+        ['Q', 'E', 'R'].forEach((k) => {
+          document.getElementById('icon' + k).textContent = spec.skills[k].icon;
+          document.getElementById('name' + k).textContent = spec.skills[k].name;
+        });
+      }
+
+      // ================= STRICT COOLDOWN GUARD =================
+      function isSkillOnCooldown(hero, key) {
+        if (!hero || !key || key === 'AA') return false;
+        return (hero.cds[key] || 0) > 0.01;
+      }
+
+      function blockIfOnCooldown(hero, key) {
+        if (!isSkillOnCooldown(hero, key)) return false;
+        if (state.aimingSkill === key) {
+          state.aimingSkill = null;
+          hideSkillTooltip();
+        }
+        if (hero.isMe) {
+          const spec = CHAMPIONS[hero.champId];
+          const skName = spec && spec.skills[key] ? spec.skills[key].name : key;
+          toast(`${skName} 재사용 대기 중 (${hero.cds[key].toFixed(1)}초) — 사용 불가`);
+        }
+        return true;
+      }
+
+      // ================= COMBAT & SKILLS =================
+      function addShake(intensity, time) {
+        state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+        state.shakeTime = Math.max(state.shakeTime, time);
+      }
+
+      function spawnParticles(x, y, color, count, speedScale) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (45 + Math.random() * 145) * (speedScale || 1);
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 2.5 + Math.random() * 4,
+            color,
+            life: 0.34 + Math.random() * 0.28,
+            maxLife: 0.62
+          });
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color) {
+        state.floatingTexts.push({
+          x,
+          y: y - 24,
+          text,
+          color: color || '#fff',
+          life: 0.85
+        });
+      }
+
+      function findNearestEnemy(source, maxRange) {
+        let best = null;
+        let bestDist = maxRange;
+
+        const candidates = [
+          ...state.heroes.filter((h) => !h.dead && h.team !== source.team),
+          ...state.minions.filter((m) => m.hp > 0 && m.team !== source.team),
+          ...state.turrets.filter((t) => t.hp > 0 && t.team !== source.team),
+          ...state.nexuses.filter((n) => n.hp > 0 && n.team !== source.team)
+        ];
+
+        for (const c of candidates) {
+          const d = Math.hypot(c.x - source.x, c.y - source.y) - (c.radius || 16);
+          if (d <= bestDist) {
+            bestDist = d;
+            best = c;
+          }
+        }
+        return best;
+      }
+
+      function dealDamage(attacker, target, amount, isCrit) {
+        if (!target || target.hp <= 0 || target.dead) return;
+        let dmg = Math.round(amount);
+
+        if (target.shield && target.shield > 0) {
+          const absorbed = Math.min(target.shield, dmg);
+          target.shield -= absorbed;
+          dmg -= absorbed;
+        }
+
+        target.hp -= dmg;
+        target.hitFlash = 0.14;
+
+        if (dmg > 0) {
+          spawnFloatingText(target.x, target.y, (isCrit ? '💥-' : '-') + dmg, isCrit ? '#facc15' : '#f87171');
+        }
+
+        if (target.hp <= 0) {
+          target.hp = 0;
+          handleEntityDeath(attacker, target);
+        }
+      }
+
+      function handleEntityDeath(killer, victim) {
+        spawnParticles(victim.x, victim.y, victim.team === 'blue' ? '#38bdf8' : '#f87171', 22, 1.3);
+
+        if (victim.champId) {
+          victim.dead = true;
+          victim.respawnTimer = 6 + victim.level * 1.1;
+          if (victim.team === 'blue') state.redKills += 1;
+          else state.blueKills += 1;
+
+          addShake(7, 0.22);
+          if (killer && killer.champId) {
+            killer.gold += 300;
+            gainXp(killer, 140);
+            if (killer.isMe) toast('처치 관여! +300G');
+          }
+          addChatMessage('전장 알림', `${killer ? killer.name : '포탑'}님이 ${victim.name}님을 처치했습니다!`, killer ? killer.team : 'system');
+          return;
+        }
+
+        if (victim.isMinion) {
+          if (killer && killer.champId) {
+            killer.gold += 34;
+            gainXp(killer, 38);
+          }
+          return;
+        }
+
+        if (victim.id && victim.id.startsWith('turret_')) {
+          addShake(11, 0.35);
+          state.heroes.filter((h) => h.team !== victim.team).forEach((h) => {
+            h.gold += 180;
+          });
+          addChatMessage('전장 알림', `${victim.team === 'blue' ? '블루팀' : '레드팀'} 포탑이 파괴되었습니다!`, 'system');
+          return;
+        }
+
+        if (victim.id && victim.id.startsWith('nexus_')) {
+          addShake(15, 0.5);
+          const myHero = getMyHero();
+          const won = myHero && myHero.team !== victim.team;
+          document.getElementById('endTitle').textContent = won ? '🏆 승리! VICTORY' : '💀 패배... DEFEAT';
+          document.getElementById('endTitle').style.color = won ? '#f0c96b' : '#f87171';
+          document.getElementById('endSubtitle').textContent = won
+            ? '적 팀의 넥서스를 파괴하고 협곡에서 승리했습니다!'
+            : '아군 넥서스가 파괴되었습니다. 다시 도전해보세요!';
+          document.getElementById('endModal').style.display = 'flex';
+          state.screen = 'ended';
+          state.gameActive = false;
+        }
+      }
+
+      function gainXp(hero, amount) {
+        hero.xp += amount;
+        const need = hero.level * 100;
+        if (hero.xp >= need && hero.level < 18) {
+          hero.xp -= need;
+          hero.level += 1;
+          hero.maxHp += 68;
+          hero.hp = Math.min(hero.maxHp, hero.hp + 120);
+          hero.ad += 7;
+          spawnParticles(hero.x, hero.y, '#facc15', 16, 1.1);
+          if (hero.isMe) toast(`레벨 업! Lv.${hero.level}`);
+        }
+      }
+
+      function performBasicAttack(hero, targetOpt) {
+        if (!hero || hero.dead || hero.aaCd > 0) return false;
+        const target = targetOpt || findNearestEnemy(hero, hero.range + 65);
+
+        hero.aaCd = 0.68;
+        hero.attackAnim = 0.24;
+        if (target) {
+          hero.facing = Math.atan2(target.y - hero.y, target.x - hero.x);
+        }
+
+        const spec = CHAMPIONS[hero.champId];
+        if (hero.range > 140) {
+          const aimAng = target
+            ? Math.atan2(target.y - hero.y, target.x - hero.x)
+            : hero.facing;
+          state.projectiles.push({
+            owner: hero,
+            team: hero.team,
+            x: hero.x + Math.cos(aimAng) * 20,
+            y: hero.y + Math.sin(aimAng) * 20,
+            vx: Math.cos(aimAng) * 660,
+            vy: Math.sin(aimAng) * 660,
+            radius: 7,
+            damage: hero.ad,
+            color: spec.accent,
+            life: 0.72,
+            pierce: false
+          });
+        } else {
+          state.slashEffects.push({
+            x: hero.x,
+            y: hero.y,
+            angle: hero.facing,
+            radius: hero.range + 20,
+            color: spec.accent,
+            life: 0.22
+          });
+          if (target) {
+            dealDamage(hero, target, hero.ad, false);
+            spawnParticles(target.x, target.y, spec.accent, 8, 0.85);
+          }
+        }
+        return true;
+      }
+
+      function castSkill(hero, key, aimX, aimY) {
+        if (!hero || hero.dead) return false;
+        if (blockIfOnCooldown(hero, key)) return false;
+
+        const spec = CHAMPIONS[hero.champId];
+        const sk = spec.skills[key];
+        if (!sk) return false;
+
+        let tx = aimX;
+        let ty = aimY;
+        if (typeof tx !== 'number' || typeof ty !== 'number') {
+          const near = findNearestEnemy(hero, sk.range + 80);
+          if (near) {
+            tx = near.x;
+            ty = near.y;
+          } else {
+            tx = hero.x + Math.cos(hero.facing) * sk.range;
+            ty = hero.y + Math.sin(hero.facing) * sk.range;
+          }
+        }
+
+        const angle = Math.atan2(ty - hero.y, tx - hero.x);
+        hero.facing = angle;
+        hero.cds[key] = sk.cd;
+        hero.attackAnim = 0.32;
+
+        if (sk.type === 'line') {
+          const spd = key === 'R' ? 880 : 710;
+          const rad = key === 'R' ? 23 : 14;
+          const mult = key === 'R' ? 2.25 : 1.5;
+          state.projectiles.push({
+            owner: hero,
+            team: hero.team,
+            x: hero.x + Math.cos(angle) * 24,
+            y: hero.y + Math.sin(angle) * 24,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            radius: rad,
+            damage: hero.ad * mult,
+            color: spec.accent,
+            life: sk.range / spd,
+            pierce: true,
+            hitIds: new Set()
+          });
+          if (hero.champId === 'garen' && key === 'Q') {
+            hero.buffSpeedTimer = 2.2;
+          }
+          if (key === 'R') addShake(8, 0.25);
+        } else if (sk.type === 'aoe') {
+          const cx = sk.range <= 180 ? hero.x : hero.x + Math.cos(angle) * Math.min(sk.range, Math.hypot(tx - hero.x, ty - hero.y));
+          const cy = sk.range <= 180 ? hero.y : hero.y + Math.sin(angle) * Math.min(sk.range, Math.hypot(tx - hero.x, ty - hero.y));
+          const blastRadius = 140;
+
+          if (hero.champId === 'garen' || hero.champId === 'leesin') {
+            hero.shield = 135 + hero.level * 15;
+          }
+
+          state.slashEffects.push({
+            x: cx,
+            y: cy,
+            angle: 0,
+            radius: blastRadius,
+            color: spec.accent,
+            life: 0.34,
+            fullCircle: true
+          });
+          spawnParticles(cx, cy, spec.accent, 22, 1.2);
+          addShake(5, 0.16);
+
+          const enemies = [
+            ...state.heroes.filter((h) => !h.dead && h.team !== hero.team),
+            ...state.minions.filter((m) => m.hp > 0 && m.team !== hero.team)
+          ];
+          let hitCount = 0;
+          enemies.forEach((e) => {
+            if (Math.hypot(e.x - cx, e.y - cy) <= blastRadius + (e.radius || 14)) {
+              dealDamage(hero, e, hero.ad * 1.5, false);
+              hitCount += 1;
+            }
+          });
+          if (hero.champId === 'darius' && key === 'Q' && hitCount > 0) {
+            hero.hp = Math.min(hero.maxHp, hero.hp + 75 * hitCount);
+          }
+        } else if (sk.type === 'target') {
+          const dist = Math.min(sk.range, Math.hypot(tx - hero.x, ty - hero.y));
+          const ix = hero.x + Math.cos(angle) * dist;
+          const iy = hero.y + Math.sin(angle) * dist;
+
+          state.slashEffects.push({
+            x: ix,
+            y: iy,
+            angle: -Math.PI / 2,
+            radius: 120,
+            color: spec.accent,
+            life: 0.38,
+            fullCircle: true
+          });
+          spawnParticles(ix, iy, spec.accent, 28, 1.4);
+          addShake(10, 0.28);
+
+          const enemies = [
+            ...state.heroes.filter((h) => !h.dead && h.team !== hero.team),
+            ...state.minions.filter((m) => m.hp > 0 && m.team !== hero.team)
+          ];
+          enemies.forEach((e) => {
+            if (Math.hypot(e.x - ix, e.y - iy) <= 120 + (e.radius || 14)) {
+              const missingRatio = e.maxHp ? (1 - e.hp / e.maxHp) : 0;
+              dealDamage(hero, e, hero.ad * (2.15 + missingRatio * 0.9), true);
+            }
+          });
+        }
+        return true;
+      }
+
+      // ================= MINION WAVES & GAME LOOP =================
+      function spawnMinionWave() {
+        const lanes = [TOP_LANE_Y, MID_Y, BOT_LANE_Y];
+        lanes.forEach((ly, laneIdx) => {
+          for (let i = 0; i < 3; i++) {
+            state.minions.push({
+              id: 'mb_' + Date.now() + '_' + laneIdx + '_' + i,
+              isMinion: true,
+              team: 'blue',
+              laneY: ly,
+              x: 340 - i * 44,
+              y: ly + (i - 1) * 18,
+              radius: 14,
+              hp: 255 + state.matchTime * 1.5,
+              maxHp: 255 + state.matchTime * 1.5,
+              ad: 24 + Math.floor(state.matchTime / 25),
+              speed: 132,
+              range: 54,
+              aaCd: 0,
+              hitFlash: 0
+            });
+            state.minions.push({
+              id: 'mr_' + Date.now() + '_' + laneIdx + '_' + i,
+              isMinion: true,
+              team: 'red',
+              laneY: ly,
+              x: WORLD_WIDTH - 340 + i * 44,
+              y: ly + (i - 1) * 18,
+              radius: 14,
+              hp: 255 + state.matchTime * 1.5,
+              maxHp: 255 + state.matchTime * 1.5,
+              ad: 24 + Math.floor(state.matchTime / 25),
+              speed: 132,
+              range: 54,
+              aaCd: 0,
+              hitFlash: 0
+            });
+          }
+        });
+      }
+
+      function updateGame(dt) {
+        if (!state.gameActive || state.screen !== 'game') return;
+
+        state.matchTime += dt;
+        if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+
+        if (state.matchTime - state.lastWaveTime >= 24) {
+          state.lastWaveTime = state.matchTime;
+          spawnMinionWave();
+        }
+
+        const me = getMyHero();
+
+        if (state.aimingSkill && me && isSkillOnCooldown(me, state.aimingSkill)) {
+          state.aimingSkill = null;
+          hideSkillTooltip();
+        }
+
+        state.heroes.forEach((h) => {
+          if (h.hitFlash > 0) h.hitFlash = Math.max(0, h.hitFlash - dt);
+          if (h.attackAnim > 0) h.attackAnim = Math.max(0, h.attackAnim - dt);
+          if (h.aaCd > 0) h.aaCd = Math.max(0, h.aaCd - dt);
+          if (h.buffSpeedTimer > 0) h.buffSpeedTimer = Math.max(0, h.buffSpeedTimer - dt);
+          ['Q', 'E', 'R'].forEach((k) => {
+            if (h.cds[k] > 0) h.cds[k] = Math.max(0, h.cds[k] - dt);
+          });
+
+          if (h.dead) {
+            h.respawnTimer -= dt;
+            if (h.respawnTimer <= 0) {
+              h.dead = false;
+              h.hp = h.maxHp;
+              h.x = h.team === 'blue' ? 240 : WORLD_WIDTH - 240;
+              h.y = MID_Y;
+              spawnParticles(h.x, h.y, '#38bdf8', 18, 1.1);
+            }
+            return;
+          }
+
+          const homeX = h.team === 'blue' ? 180 : WORLD_WIDTH - 180;
+          if (Math.hypot(h.x - homeX, h.y - MID_Y) < 250) {
+            h.hp = Math.min(h.maxHp, h.hp + 95 * dt);
+          } else {
+            h.hp = Math.min(h.maxHp, h.hp + 4.5 * dt);
+          }
+
+          const moveSpeed = h.speed * (h.buffSpeedTimer > 0 ? 1.28 : 1);
+
+          if (h.isMe) {
+            let dx = 0;
+            let dy = 0;
+            if (state.keys['KeyW'] || state.keys['ArrowUp']) dy -= 1;
+            if (state.keys['KeyS'] || state.keys['ArrowDown']) dy += 1;
+            if (state.keys['KeyA'] || state.keys['ArrowLeft']) dx -= 1;
+            if (state.keys['KeyD'] || state.keys['ArrowRight']) dx += 1;
+
+            if (dx !== 0 || dy !== 0) {
+              const len = Math.hypot(dx, dy);
+              dx /= len;
+              dy /= len;
+              h.x += dx * moveSpeed * dt;
+              h.y += dy * moveSpeed * dt;
+              h.facing = Math.atan2(dy, dx);
+              h.walkPhase += dt * 11;
+            }
+          } else {
+            const enemy = findNearestEnemy(h, 450);
+            const goalX = h.team === 'blue' ? WORLD_WIDTH - 220 : 220;
+            const goalY = MID_Y + Math.sin(state.matchTime * 0.65 + h.x * 0.008) * 160;
+
+            if (enemy) {
+              const dist = Math.hypot(enemy.x - h.x, enemy.y - h.y);
+              if (dist > h.range * 0.85) {
+                const ang = Math.atan2(enemy.y - h.y, enemy.x - h.x);
+                h.x += Math.cos(ang) * moveSpeed * 0.85 * dt;
+                h.y += Math.sin(ang) * moveSpeed * 0.85 * dt;
+                h.facing = ang;
+                h.walkPhase += dt * 10;
+              } else {
+                performBasicAttack(h, enemy);
+                if (h.cds.Q <= 0 && Math.random() < 0.045) castSkill(h, 'Q', enemy.x, enemy.y);
+                else if (h.cds.E <= 0 && dist < 160 && Math.random() < 0.035) castSkill(h, 'E', enemy.x, enemy.y);
+                else if (h.cds.R <= 0 && enemy.champId && Math.random() < 0.025) castSkill(h, 'R', enemy.x, enemy.y);
+              }
+            } else {
+              const ang = Math.atan2(goalY - h.y, goalX - h.x);
+              h.x += Math.cos(ang) * moveSpeed * 0.84 * dt;
+              h.y += Math.sin(ang) * moveSpeed * 0.84 * dt;
+              h.facing = ang;
+              h.walkPhase += dt * 9;
+            }
+          }
+
+          h.x = Math.max(70, Math.min(WORLD_WIDTH - 70, h.x));
+          h.y = Math.max(120, Math.min(WORLD_HEIGHT - 120, h.y));
+        });
+
+        if (me) {
+          const desiredX = Math.max(0, Math.min(Math.max(0, WORLD_WIDTH - viewW), me.x - viewW / 2));
+          const desiredY = Math.max(0, Math.min(Math.max(0, WORLD_HEIGHT - viewH), me.y - viewH / 2));
+          const lerpFactor = Math.min(1, dt * 10);
+          state.camX += (desiredX - state.camX) * lerpFactor;
+          state.camY += (desiredY - state.camY) * lerpFactor;
+        }
+
+        state.minions.forEach((m) => {
+          if (m.hp <= 0) return;
+          if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
+          if (m.aaCd > 0) m.aaCd = Math.max(0, m.aaCd - dt);
+
+          const enemy = findNearestEnemy(m, 250);
+          if (enemy) {
+            const dist = Math.hypot(enemy.x - m.x, enemy.y - m.y) - (enemy.radius || 14);
+            if (dist > m.range) {
+              const ang = Math.atan2(enemy.y - m.y, enemy.x - m.x);
+              m.x += Math.cos(ang) * m.speed * dt;
+              m.y += Math.sin(ang) * m.speed * dt;
+            } else if (m.aaCd <= 0) {
+              m.aaCd = 1.05;
+              dealDamage(m, enemy, m.ad, false);
+            }
+          } else {
+            const dir = m.team === 'blue' ? 1 : -1;
+            const targetY = m.laneY || MID_Y;
+            m.x += dir * m.speed * dt;
+            m.y += (targetY - m.y) * 1.4 * dt;
+          }
+        });
+        state.minions = state.minions.filter((m) => m.hp > 0);
+
+        state.turrets.forEach((t) => {
+          if (t.hp <= 0) return;
+          if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt);
+          if (t.aaCd > 0) t.aaCd = Math.max(0, t.aaCd - dt);
+
+          const target = findNearestEnemy(t, t.range);
+          if (target && t.aaCd <= 0) {
+            t.aaCd = 1.15;
+            const ang = Math.atan2(target.y - t.y, target.x - t.x);
+            state.projectiles.push({
+              owner: t,
+              team: t.team,
+              x: t.x,
+              y: t.y - 18,
+              vx: Math.cos(ang) * 590,
+              vy: Math.sin(ang) * 590,
+              radius: 10,
+              damage: t.ad,
+              color: t.team === 'blue' ? '#38bdf8' : '#f87171',
+              life: 0.72,
+              pierce: false
+            });
+          }
+        });
+        state.turrets = state.turrets.filter((t) => t.hp > 0);
+
+        state.projectiles.forEach((p) => {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (Math.random() < 0.65) {
+            state.particles.push({
+              x: p.x,
+              y: p.y,
+              vx: (Math.random() - 0.5) * 30,
+              vy: (Math.random() - 0.5) * 30,
+              size: p.radius * 0.55,
+              color: p.color,
+              life: 0.16,
+              maxLife: 0.16
+            });
+          }
+
+          const enemies = [
+            ...state.heroes.filter((h) => !h.dead && h.team !== p.team),
+            ...state.minions.filter((m) => m.hp > 0 && m.team !== p.team),
+            ...state.turrets.filter((t) => t.hp > 0 && t.team !== p.team),
+            ...state.nexuses.filter((n) => n.hp > 0 && n.team !== p.team)
+          ];
+
+          for (const e of enemies) {
+            if (p.hitIds && p.hitIds.has(e.id)) continue;
+            const d = Math.hypot(e.x - p.x, e.y - p.y);
+            if (d <= p.radius + (e.radius || 14)) {
+              dealDamage(p.owner, e, p.damage, p.pierce);
+              spawnParticles(p.x, p.y, p.color, 10, 1.0);
+              if (p.pierce && p.hitIds) {
+                p.hitIds.add(e.id);
+              } else {
+                p.life = 0;
+                break;
+              }
+            }
+          }
+        });
+        state.projectiles = state.projectiles.filter((p) => p.life > 0);
+
+        state.particles.forEach((pt) => {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+        });
+        state.particles = state.particles.filter((pt) => pt.life > 0);
+
+        state.slashEffects.forEach((s) => { s.life -= dt; });
+        state.slashEffects = state.slashEffects.filter((s) => s.life > 0);
+
+        state.floatingTexts.forEach((ft) => {
+          ft.y -= 28 * dt;
+          ft.life -= dt;
+        });
+        state.floatingTexts = state.floatingTexts.filter((ft) => ft.life > 0);
+
+        state.pings.forEach((pg) => {
+          pg.life -= dt;
+        });
+        state.pings = state.pings.filter((pg) => pg.life > 0);
+
+        updateHud(me);
+      }
+
+      function updateHud(me) {
+        if (!me) return;
+        document.getElementById('blueKills').textContent = String(state.blueKills);
+        document.getElementById('redKills').textContent = String(state.redKills);
+        document.getElementById('goldDisplay').textContent = String(Math.floor(me.gold));
+        document.getElementById('shopGoldText').textContent = Math.floor(me.gold) + 'G';
+
+        const mins = String(Math.floor(state.matchTime / 60)).padStart(2, '0');
+        const secs = String(Math.floor(state.matchTime % 60)).padStart(2, '0');
+        document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+
+        document.getElementById('hudLevel').textContent = String(me.level);
+        document.getElementById('hudHpBar').style.width = `${Math.max(0, (me.hp / me.maxHp) * 100)}%`;
+        document.getElementById('hudXpBar').style.width = `${Math.min(100, (me.xp / (me.level * 100)) * 100)}%`;
+        document.getElementById('hudHpText').textContent = `${Math.ceil(me.hp)}/${Math.ceil(me.maxHp)}`;
+        document.getElementById('hudAdText').textContent = String(Math.round(me.ad));
+
+        const aaMask = document.getElementById('cdAA');
+        const aaBtn = document.getElementById('btnAA');
+        if (me.aaCd > 0.05) {
+          aaMask.style.display = 'flex';
+          aaMask.textContent = me.aaCd.toFixed(1);
+          aaBtn.classList.add('on-cooldown');
+          aaBtn.setAttribute('aria-disabled', 'true');
+        } else {
+          aaMask.style.display = 'none';
+          aaBtn.classList.remove('on-cooldown');
+          aaBtn.removeAttribute('aria-disabled');
+        }
+
+        ['Q', 'E', 'R'].forEach((k) => {
+          const onCd = isSkillOnCooldown(me, k);
+          const mask = document.getElementById('cd' + k);
+          const btn = document.getElementById('btn' + k);
+          btn.classList.toggle('aiming', !onCd && state.aimingSkill === k);
+          btn.classList.toggle('on-cooldown', onCd);
+          if (onCd) {
+            mask.style.display = 'flex';
+            mask.textContent = me.cds[k].toFixed(1);
+            btn.setAttribute('aria-disabled', 'true');
+          } else {
+            mask.style.display = 'none';
+            btn.removeAttribute('aria-disabled');
+          }
+        });
+      }
+
+      // ================= RENDERING =================
+      function drawBattlefield() {
+        if (grassPattern) {
+          ctx.fillStyle = grassPattern;
+          ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+        } else {
+          ctx.fillStyle = '#0f201a';
+          ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+        }
+
+        const riverX = WORLD_WIDTH / 2;
+        const riverGrad = ctx.createLinearGradient(riverX - 140, 0, riverX + 140, 0);
+        riverGrad.addColorStop(0, 'rgba(14, 116, 144, 0)');
+        riverGrad.addColorStop(0.25, 'rgba(6, 182, 212, 0.28)');
+        riverGrad.addColorStop(0.5, 'rgba(14, 165, 233, 0.44)');
+        riverGrad.addColorStop(0.75, 'rgba(6, 182, 212, 0.28)');
+        riverGrad.addColorStop(1, 'rgba(14, 116, 144, 0)');
+        ctx.fillStyle = riverGrad;
+        ctx.fillRect(riverX - 140, 120, 280, WORLD_HEIGHT - 240);
+
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.24)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 24; i++) {
+          const wy = 190 + i * 82 + Math.sin(state.matchTime * 2 + i) * 10;
+          const wx = riverX - 42 + Math.cos(state.matchTime * 1.5 + i) * 28;
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + 48, wy + 8);
+          ctx.stroke();
+        }
+
+        function drawLaneBand(yCenter, halfH) {
+          const top = yCenter - halfH;
+          const grad = ctx.createLinearGradient(0, top, 0, yCenter + halfH);
+          grad.addColorStop(0, '#1e2530');
+          grad.addColorStop(0.16, '#2b3442');
+          grad.addColorStop(0.5, '#364152');
+          grad.addColorStop(0.84, '#2b3442');
+          grad.addColorStop(1, '#1e2530');
+          ctx.fillStyle = grad;
+          ctx.fillRect(100, top, WORLD_WIDTH - 200, halfH * 2);
+
+          ctx.strokeStyle = 'rgba(200, 170, 110, 0.30)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(100, top);
+          ctx.lineTo(WORLD_WIDTH - 100, top);
+          ctx.moveTo(100, yCenter + halfH);
+          ctx.lineTo(WORLD_WIDTH - 100, yCenter + halfH);
+          ctx.stroke();
+        }
+
+        drawLaneBand(TOP_LANE_Y, 85);
+        drawLaneBand(MID_Y, 125);
+        drawLaneBand(BOT_LANE_Y, 85);
+
+        ctx.save();
+        ctx.translate(WORLD_WIDTH / 2, MID_Y);
+        ctx.strokeStyle = 'rgba(240, 201, 107, 0.28)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 110, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, 64, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        [
+          { x: 180, color: 'rgba(56, 189, 248, 0.22)', border: '#38bdf8' },
+          { x: WORLD_WIDTH - 180, color: 'rgba(248, 113, 113, 0.22)', border: '#f87171' }
+        ].forEach((b) => {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(b.x, MID_Y, 150, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = b.border;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+      }
+
+      function drawStructures() {
+        state.turrets.forEach((t) => {
+          const isBlue = t.team === 'blue';
+          const mainCol = isBlue ? '#0284c7' : '#dc2626';
+          const glowCol = isBlue ? '#38bdf8' : '#f87171';
+
+          ctx.save();
+          ctx.translate(t.x, t.y);
+
+          ctx.strokeStyle = isBlue ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 113, 113, 0.16)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, t.range, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(0, 18, 36, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = t.hitFlash > 0 ? '#ffffff' : '#334155';
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 4, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = mainCol;
+          ctx.beginPath();
+          ctx.arc(0, -4, 21, 0, Math.PI * 2);
+          ctx.fill();
+
+          const hoverY = -22 + Math.sin(state.matchTime * 4) * 4;
+          ctx.fillStyle = glowCol;
+          ctx.beginPath();
+          ctx.moveTo(0, hoverY - 14);
+          ctx.lineTo(10, hoverY);
+          ctx.lineTo(0, hoverY + 14);
+          ctx.lineTo(-10, hoverY);
+          ctx.closePath();
+          ctx.fill();
+
+          drawEntityHpBar(0, -48, 64, 7, t.hp / t.maxHp, glowCol);
+          ctx.restore();
+        });
+
+        state.nexuses.forEach((n) => {
+          if (n.hp <= 0) return;
+          const isBlue = n.team === 'blue';
+          const coreCol = isBlue ? '#38bdf8' : '#f87171';
+
+          ctx.save();
+          ctx.translate(n.x, n.y);
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(0, 24, 52, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = n.hitFlash > 0 ? '#ffffff' : '#1e293b';
+          ctx.strokeStyle = '#f0c96b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 44, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.save();
+          ctx.rotate(state.matchTime * 1.4);
+          ctx.strokeStyle = coreCol;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(-22, -22, 44, 44);
+          ctx.restore();
+
+          const pulse = 15 + Math.sin(state.matchTime * 5) * 3;
+          ctx.fillStyle = coreCol;
+          ctx.beginPath();
+          ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawEntityHpBar(0, -60, 86, 9, n.hp / n.maxHp, coreCol);
+          ctx.restore();
+        });
+      }
+
+      function drawDetailedHero(h) {
+        if (h.dead) return;
+        const spec = CHAMPIONS[h.champId] || CHAMPIONS.garen;
+        const isBlue = h.team === 'blue';
+        const teamRing = isBlue ? '#38bdf8' : '#f87171';
+        const bob = Math.sin(h.walkPhase) * 2.5;
+        const swing = h.attackAnim > 0 ? Math.sin((1 - h.attackAnim / 0.25) * Math.PI) * 1.35 : 0;
+
+        ctx.save();
+        ctx.translate(h.x, h.y);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+        ctx.beginPath();
+        ctx.ellipse(0, 17, 23, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = h.isMe ? '#facc15' : teamRing;
+        ctx.lineWidth = h.isMe ? 3 : 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 15, 25, 11, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (h.shield > 0 || h.buffSpeedTimer > 0) {
+          ctx.strokeStyle = h.shield > 0 ? 'rgba(250, 204, 21, 0.75)' : 'rgba(56, 189, 248, 0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, -2, 31, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(0, bob);
+
+        const capeDir = h.facing + Math.PI;
+        if (spec.weapon === 'orb') {
+          for (let t = -2; t <= 2; t++) {
+            const ta = capeDir + t * 0.28 + Math.sin(state.matchTime * 5 + t) * 0.1;
+            ctx.fillStyle = h.hitFlash > 0 ? '#ffffff' : '#f472b6';
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(ta) * 16, Math.sin(ta) * 16 + 4, 12, 5, ta, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = h.hitFlash > 0 ? '#ffffff' : (isBlue ? '#1d4ed8' : '#991b1b');
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.lineTo(Math.cos(capeDir - 0.5) * 27, Math.sin(capeDir - 0.5) * 27 + 6);
+          ctx.lineTo(Math.cos(capeDir + 0.5) * 27, Math.sin(capeDir + 0.5) * 27 + 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.fillStyle = h.hitFlash > 0 ? '#ffffff' : spec.color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const perp = h.facing + Math.PI / 2;
+        [-15, 15].forEach((offset) => {
+          const sx = Math.cos(perp) * offset;
+          const sy = Math.sin(perp) * offset;
+          ctx.fillStyle = spec.accent;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        ctx.save();
+        ctx.rotate(h.facing + swing - (h.attackAnim > 0 ? 0.5 : 0));
+
+        if (spec.weapon === 'greatsword') {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(14, -4);
+          ctx.lineTo(44, -2);
+          ctx.lineTo(49, 0);
+          ctx.lineTo(44, 2);
+          ctx.lineTo(14, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ca8a04';
+          ctx.fillRect(12, -8, 4, 16);
+        } else if (spec.weapon === 'staff') {
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(10, 6);
+          ctx.lineTo(36, -6);
+          ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(39, -7, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (spec.weapon === 'daggers') {
+          ctx.fillStyle = '#f87171';
+          ctx.beginPath();
+          ctx.moveTo(15, -10);
+          ctx.lineTo(34, -12);
+          ctx.lineTo(17, -6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(15, 10);
+          ctx.lineTo(34, 12);
+          ctx.lineTo(17, 6);
+          ctx.closePath();
+          ctx.fill();
+        } else if (spec.weapon === 'bow') {
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(14, 0, 18, -Math.PI / 2.3, Math.PI / 2.3);
+          ctx.stroke();
+        } else if (spec.weapon === 'axe') {
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          ctx.lineTo(42, 0);
+          ctx.stroke();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.arc(38, 0, 13, -Math.PI / 2.2, Math.PI / 2.2);
+          ctx.fill();
+        } else if (spec.weapon === 'orb') {
+          const orbX = 28 + Math.sin(state.matchTime * 6) * 3;
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(orbX, 12, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else if (spec.weapon === 'fist') {
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(24, -10, 6.5, 0, Math.PI * 2);
+          ctx.arc(24, 10, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (spec.weapon === 'launcher') {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(12, -5, 32, 10);
+          ctx.fillStyle = '#c084fc';
+          ctx.beginPath();
+          ctx.arc(44, 0, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(Math.cos(h.facing) * 3, Math.sin(h.facing) * 3 - 3, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const eyeBaseX = Math.cos(h.facing) * 8;
+        const eyeBaseY = Math.sin(h.facing) * 8 - 3;
+        ctx.fillStyle = spec.accent;
+        ctx.beginPath();
+        ctx.arc(eyeBaseX + Math.cos(perp) * 3, eyeBaseY + Math.sin(perp) * 3, 2, 0, Math.PI * 2);
+        ctx.arc(eyeBaseX - Math.cos(perp) * 3, eyeBaseY - Math.sin(perp) * 3, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        drawEntityHpBar(0, -34, 54, 6, h.hp / h.maxHp, isBlue ? '#4ade80' : '#f87171');
+        ctx.font = '700 11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(`Lv.${h.level} ${h.name}`, 1, -41);
+        ctx.fillStyle = h.isMe ? '#facc15' : '#f8fafc';
+        ctx.fillText(`Lv.${h.level} ${h.name}`, 0, -42);
+
+        ctx.restore();
+      }
+
+      function drawMinions() {
+        state.minions.forEach((m) => {
+          const isBlue = m.team === 'blue';
+          ctx.save();
+          ctx.translate(m.x, m.y);
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+          ctx.beginPath();
+          ctx.ellipse(0, 10, 13, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = m.hitFlash > 0 ? '#ffffff' : (isBlue ? '#2563eb' : '#dc2626');
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(isBlue ? 3 : -7, -3, 4, 3);
+
+          drawEntityHpBar(0, -20, 28, 4, m.hp / m.maxHp, isBlue ? '#38bdf8' : '#f87171');
+          ctx.restore();
+        });
+      }
+
+      function drawEntityHpBar(x, y, w, h, ratio, color) {
+        const clamped = Math.max(0, Math.min(1, ratio));
+        ctx.fillStyle = 'rgba(9, 14, 24, 0.88)';
+        ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
+        ctx.fillStyle = color;
+        ctx.fillRect(x - w / 2, y, w * clamped, h);
+      }
+
+      function drawSkillAimIndicator(me) {
+        if (!me || me.dead || !state.aimingSkill) return;
+        if (isSkillOnCooldown(me, state.aimingSkill)) {
+          state.aimingSkill = null;
+          return;
+        }
+        const spec = CHAMPIONS[me.champId];
+        const sk = spec.skills[state.aimingSkill];
+        if (!sk) return;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.68)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(me.x, me.y, sk.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const angle = Math.atan2(state.mouseWorld.y - me.y, state.mouseWorld.x - me.x);
+        const rawDist = Math.hypot(state.mouseWorld.x - me.x, state.mouseWorld.y - me.y);
+        const clampedDist = Math.min(sk.range, rawDist);
+
+        if (sk.type === 'line') {
+          const endX = me.x + Math.cos(angle) * sk.range;
+          const endY = me.y + Math.sin(angle) * sk.range;
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+          ctx.lineWidth = 18;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(me.x, me.y);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(endX + Math.cos(angle) * 14, endY + Math.sin(angle) * 14);
+          ctx.lineTo(endX + Math.cos(angle + 2.4) * 18, endY + Math.sin(angle + 2.4) * 18);
+          ctx.lineTo(endX + Math.cos(angle - 2.4) * 18, endY + Math.sin(angle - 2.4) * 18);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          const tx = sk.range <= 180 ? me.x : me.x + Math.cos(angle) * clampedDist;
+          const ty = sk.range <= 180 ? me.y : me.y + Math.sin(angle) * clampedDist;
+          const aoeR = sk.type === 'aoe' ? 140 : 120;
+
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(tx, ty, aoeR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, viewW, viewH);
+
+        if (!state.gameActive || state.screen === 'lobby') {
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(0, 0, viewW, viewH);
+          return;
+        }
+
+        const me = getMyHero();
+        let drawCamX = state.camX;
+        let drawCamY = state.camY;
+
+        if (state.shakeTime > 0) {
+          drawCamX += (Math.random() - 0.5) * state.shakeIntensity * 2;
+          drawCamY += (Math.random() - 0.5) * state.shakeIntensity * 2;
+        }
+
+        state.mouseWorld.x = state.mouseScreen.x + drawCamX;
+        state.mouseWorld.y = state.mouseScreen.y + drawCamY;
+
+        ctx.save();
+        ctx.translate(-drawCamX, -drawCamY);
+
+        drawBattlefield();
+        drawSkillAimIndicator(me);
+        drawStructures();
+        drawMinions();
+
+        const sortedHeroes = [...state.heroes].sort((a, b) => a.y - b.y);
+        sortedHeroes.forEach(drawDetailedHero);
+
+        state.slashEffects.forEach((s) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, s.life * 3);
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          if (s.fullCircle) {
+            ctx.arc(s.x, s.y, s.radius * (1.15 - s.life), 0, Math.PI * 2);
+          } else {
+            ctx.arc(s.x, s.y, s.radius, s.angle - 0.95, s.angle + 0.95);
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        state.projectiles.forEach((p) => {
+          ctx.save();
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        state.particles.forEach((pt) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        state.floatingTexts.forEach((ft) => {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+          ctx.font = '800 13px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#090d16';
+          ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        });
+
+        state.pings.forEach((pg) => {
+          const alpha = Math.min(1, pg.life * 1.1);
+          const pulseR = 16 + ((state.matchTime * 95) % 70);
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+
+          ctx.strokeStyle = pg.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(pg.x, pg.y, pulseR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.92)';
+          ctx.beginPath();
+          ctx.arc(pg.x, pg.y, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.font = '16px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pg.icon || '📍', pg.x, pg.y + 1);
+
+          ctx.font = '800 11px "Noto Sans KR", sans-serif';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = '#090d16';
+          ctx.fillText(`${pg.label} (${pg.sender})`, pg.x + 1, pg.y - 23);
+          ctx.fillStyle = pg.color;
+          ctx.fillText(`${pg.label} (${pg.sender})`, pg.x, pg.y - 24);
+
+          ctx.restore();
+        });
+
+        ctx.restore();
+
+        const vig = ctx.createRadialGradient(viewW / 2, viewH / 2, viewW * 0.34, viewW / 2, viewH / 2, viewW * 0.74);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(3, 7, 15, 0.40)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        if (me && me.dead) {
+          ctx.fillStyle = 'rgba(6, 10, 18, 0.55)';
+          ctx.fillRect(0, 0, viewW, viewH);
+          ctx.font = '900 24px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f87171';
+          ctx.fillText(`부활 대기 중... ${Math.ceil(me.respawnTimer)}초`, viewW / 2, viewH / 2);
+        }
+
+        renderMinimap(drawCamX, drawCamY);
+      }
+
+      function renderMinimap(camX, camY) {
+        const mw = minimapCanvas.width;
+        const mh = minimapCanvas.height;
+        mctx.clearRect(0, 0, mw, mh);
+
+        mctx.fillStyle = '#0b1522';
+        mctx.fillRect(0, 0, mw, mh);
+
+        const sx = mw / WORLD_WIDTH;
+        const sy = mh / WORLD_HEIGHT;
+
+        mctx.strokeStyle = '#334155';
+        mctx.lineWidth = 3;
+        mctx.beginPath();
+        mctx.moveTo(4, TOP_LANE_Y * sy);
+        mctx.lineTo(mw - 4, TOP_LANE_Y * sy);
+        mctx.moveTo(4, MID_Y * sy);
+        mctx.lineTo(mw - 4, MID_Y * sy);
+        mctx.moveTo(4, BOT_LANE_Y * sy);
+        mctx.lineTo(mw - 4, BOT_LANE_Y * sy);
+        mctx.stroke();
+
+        state.turrets.forEach((t) => {
+          mctx.fillStyle = t.team === 'blue' ? '#38bdf8' : '#f87171';
+          mctx.fillRect(t.x * sx - 2.2, t.y * sy - 2.2, 4.4, 4.4);
+        });
+        state.nexuses.forEach((n) => {
+          if (n.hp <= 0) return;
+          mctx.fillStyle = n.team === 'blue' ? '#0ea5e9' : '#ef4444';
+          mctx.beginPath();
+          mctx.arc(n.x * sx, n.y * sy, 4, 0, Math.PI * 2);
+          mctx.fill();
+        });
+
+        state.heroes.forEach((h) => {
+          if (h.dead) return;
+          mctx.fillStyle = h.isMe ? '#facc15' : (h.team === 'blue' ? '#7dd3fc' : '#fca5a5');
+          mctx.beginPath();
+          mctx.arc(h.x * sx, h.y * sy, h.isMe ? 3.5 : 2.3, 0, Math.PI * 2);
+          mctx.fill();
+        });
+
+        state.pings.forEach((pg) => {
+          const px = pg.x * sx;
+          const py = pg.y * sy;
+          const r = 3 + ((state.matchTime * 12) % 7);
+          mctx.save();
+          mctx.strokeStyle = pg.color;
+          mctx.lineWidth = 1.8;
+          mctx.beginPath();
+          mctx.arc(px, py, r, 0, Math.PI * 2);
+          mctx.stroke();
+          mctx.fillStyle = pg.color;
+          mctx.beginPath();
+          mctx.arc(px, py, 2.4, 0, Math.PI * 2);
+          mctx.fill();
+          mctx.restore();
+        });
+
+        mctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        mctx.lineWidth = 1;
+        mctx.strokeRect(camX * sx, camY * sy, viewW * sx, viewH * sy);
+      }
+
+      // ================= SHOP UI =================
+      function renderShop() {
+        const grid = document.getElementById('shopItemsGrid');
+        grid.innerHTML = '';
+        const me = getMyHero();
+        SHOP_ITEMS.forEach((item) => {
+          const owned = state.ownedItems.has(item.id);
+          const card = document.createElement('div');
+          card.className = 'item-card' + (owned ? ' owned' : '');
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:13px;margin-bottom:3px;">
+              <span>${escapeHtml(item.name)}</span>
+              <span style="color:var(--gold);">${owned ? '보유중' : item.cost + 'G'}</span>
+            </div>
+            <div style="font-size:11px;color:#cbd5e1;">${escapeHtml(item.desc)}</div>
+          `;
+          card.addEventListener('click', () => {
+            if (!me) return;
+            if (owned) {
+              toast('이미 구매한 아이템입니다.');
+              return;
+            }
+            if (me.gold < item.cost) {
+              toast('골드가 부족합니다!');
+              return;
+            }
+            me.gold -= item.cost;
+            me.ad += item.ad;
+            me.maxHp += item.hp;
+            me.hp += item.hp;
+            me.speed += item.speed;
+            state.ownedItems.add(item.id);
+            spawnParticles(me.x, me.y, '#facc15', 16, 1.0);
+            toast(`${item.name} 구매 완료!`);
+            renderShop();
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      // ================= INPUT & SKILL TARGETING =================
+      function showSkillTooltip(skillKey) {
+        const me = getMyHero();
+        if (!me) return;
+        const spec = CHAMPIONS[me.champId];
+        const tt = document.getElementById('skillTooltip');
+        if (skillKey === 'AA') {
+          document.getElementById('ttName').textContent = '기본 공격 (좌클릭 / Space)';
+          document.getElementById('ttCd').textContent = `사거리 ${me.range}`;
+          document.getElementById('ttDesc').textContent = `가장 가까운 적을 공격해 ${Math.round(me.ad)}의 물리 피해를 입힙니다.`;
+        } else {
+          const sk = spec.skills[skillKey];
+          if (!sk) return;
+          const rem = me.cds[skillKey] || 0;
+          document.getElementById('ttName').textContent = `[${skillKey}] ${sk.name}`;
+          document.getElementById('ttCd').textContent = rem > 0.01 ? `쿨타임 ${rem.toFixed(1)}초 (사용불가)` : `쿨타임 ${sk.cd}초 (사용가능)`;
+          document.getElementById('ttDesc').textContent = sk.desc;
+        }
+        tt.style.display = 'block';
+      }
+
+      function hideSkillTooltip() {
+        document.getElementById('skillTooltip').style.display = 'none';
+      }
+
+      canvas.addEventListener('pointermove', (e) => {
+        state.mouseScreen.x = e.clientX;
+        state.mouseScreen.y = e.clientY;
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!state.gameActive || state.screen !== 'game') return;
+        if (e.button !== undefined && e.button !== 0) return;
+        state.mouseScreen.x = e.clientX;
+        state.mouseScreen.y = e.clientY;
+
+        const me = getMyHero();
+        if (!me || me.dead) return;
+
+        const wx = e.clientX + state.camX;
+        const wy = e.clientY + state.camY;
+
+        if (e.altKey || state.pingMode) {
+          emitPing(wx, wy, state.selectedPingType);
+          if (state.pingMode) {
+            state.pingMode = false;
+            document.getElementById('pingSelector').style.display = 'none';
+            document.getElementById('togglePingBtn').classList.remove('active-mode');
+          }
+          return;
+        }
+
+        if (state.aimingSkill) {
+          const sk = state.aimingSkill;
+          state.aimingSkill = null;
+          hideSkillTooltip();
+          if (blockIfOnCooldown(me, sk)) return;
+          castSkill(me, sk, wx, wy);
+          return;
+        }
+
+        performBasicAttack(me);
+      });
+
+      minimapCanvas.addEventListener('pointerdown', (e) => {
+        if (!state.gameActive || state.screen !== 'game') return;
+        e.stopPropagation();
+        const rect = minimapCanvas.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const wx = nx * WORLD_WIDTH;
+        const wy = ny * WORLD_HEIGHT;
+
+        if (e.altKey || state.pingMode) {
+          emitPing(wx, wy, state.selectedPingType);
+          state.pingMode = false;
+          document.getElementById('pingSelector').style.display = 'none';
+          document.getElementById('togglePingBtn').classList.remove('active-mode');
+        } else {
+          state.camX = Math.max(0, Math.min(Math.max(0, WORLD_WIDTH - viewW), wx - viewW / 2));
+          state.camY = Math.max(0, Math.min(Math.max(0, WORLD_HEIGHT - viewH), wy - viewH / 2));
+        }
+      });
+
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+          return;
+        }
+        state.keys[e.code] = true;
+
+        if (!state.gameActive || state.screen !== 'game') return;
+        const me = getMyHero();
+        if (!me || me.dead) return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          performBasicAttack(me);
+        } else if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'KeyR') {
+          const sk = e.code.replace('Key', '');
+          if (blockIfOnCooldown(me, sk)) return;
+          if (state.aimingSkill !== sk) {
+            state.aimingSkill = sk;
+            showSkillTooltip(sk);
+          }
+        } else if (e.code === 'Escape') {
+          state.aimingSkill = null;
+          hideSkillTooltip();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        state.keys[e.code] = false;
+        if (!state.gameActive || state.screen !== 'game') return;
+        const me = getMyHero();
+        if (!me) return;
+
+        if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'KeyR') {
+          const sk = e.code.replace('Key', '');
+          if (state.aimingSkill === sk) {
+            state.aimingSkill = null;
+            hideSkillTooltip();
+            if (blockIfOnCooldown(me, sk)) return;
+            castSkill(me, sk, state.mouseWorld.x, state.mouseWorld.y);
+          }
+        }
+      });
+
+      ['AA', 'Q', 'E', 'R'].forEach((sk) => {
+        const btn = document.getElementById('btn' + sk);
+        btn.addEventListener('mouseenter', () => {
+          const me = getMyHero();
+          showSkillTooltip(sk);
+          if (sk !== 'AA' && me && !isSkillOnCooldown(me, sk)) {
+            state.aimingSkill = sk;
+          }
+        });
+        btn.addEventListener('mouseleave', () => {
+          hideSkillTooltip();
+          if (state.aimingSkill === sk) state.aimingSkill = null;
+        });
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const me = getMyHero();
+          if (!me || me.dead) return;
+          if (sk === 'AA') {
+            performBasicAttack(me);
+          } else {
+            if (blockIfOnCooldown(me, sk)) return;
+            state.aimingSkill = null;
+            hideSkillTooltip();
+            castSkill(me, sk);
+          }
+        });
+      });
+
+      // ================= UI BUTTON BINDINGS =================
+      document.getElementById('teamBlueBtn').addEventListener('click', () => setTeamSelection('blue'));
+      document.getElementById('teamRedBtn').addEventListener('click', () => setTeamSelection('red'));
+
+      document.getElementById('createRoomBtn').addEventListener('click', () => {
+        const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+        state.lobbyPlayers = [];
+        setupChannel(code);
+        document.getElementById('roomStatusTag').textContent = '방 생성됨';
+        toast(`새 방 코드 [${code}] 생성 완료!`);
+      });
+
+      document.getElementById('joinRoomBtn').addEventListener('click', () => {
+        const raw = (document.getElementById('joinCodeInput').value || '').trim().toUpperCase();
+        if (raw.length < 4) {
+          toast('올바른 방 코드를 입력하세요.');
+          return;
+        }
+        state.lobbyPlayers = [];
+        setupChannel(raw);
+        if (state.channel) {
+          try {
+            state.channel.postMessage({
+              type: 'lobby_join',
+              player: {
+                id: state.clientId,
+                name: state.nickname,
+                champ: state.selectedChamp,
+                team: state.selectedTeam
+              }
+            });
+          } catch (e) {}
+        }
+        document.getElementById('roomStatusTag').textContent = '참가 완료';
+        toast(`방 [${raw}]에 참가했습니다!`);
+      });
+
+      document.getElementById('copyCodeBtn').addEventListener('click', () => {
+        const tmp = document.createElement('textarea');
+        tmp.value = state.roomCode;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try {
+          document.execCommand('copy');
+          toast(`방 코드 [${state.roomCode}] 복사 완료!`);
+        } catch (err) {
+          toast('복사 실패');
+        }
+        document.body.removeChild(tmp);
+      });
+
+      document.getElementById('nicknameInput').addEventListener('input', syncLobbyPresence);
+      document.getElementById('startMatchBtn').addEventListener('click', () => startMatch(false, false));
+      document.getElementById('playSoloBtn').addEventListener('click', () => startMatch(false, true));
+
+      (function initPingSelector() {
+        const wrap = document.getElementById('pingChoices');
+        if (!wrap) return;
+        Object.values(PING_TYPES).forEach((pt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ping-choice-btn' + (state.selectedPingType === pt.id ? ' selected' : '');
+          btn.dataset.pingType = pt.id;
+          btn.innerHTML = `<span>${pt.icon}</span><span>${pt.label}</span>`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.selectedPingType = pt.id;
+            wrap.querySelectorAll('.ping-choice-btn').forEach((b) => {
+              b.classList.toggle('selected', b.dataset.pingType === pt.id);
+            });
+            state.pingMode = true;
+            document.getElementById('togglePingBtn').classList.add('active-mode');
+            toast(`${pt.label} 핑 모드: 전장이나 미니맵을 클릭하세요.`);
+          });
+          wrap.appendChild(btn);
+        });
+      })();
+
+      document.getElementById('togglePingBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.pingMode = !state.pingMode;
+        const sel = document.getElementById('pingSelector');
+        sel.style.display = state.pingMode ? 'flex' : 'none';
+        document.getElementById('togglePingBtn').classList.toggle('active-mode', state.pingMode);
+      });
+
+      document.getElementById('toggleChatBtn').addEventListener('click', () => {
+        state.chatOpen = !state.chatOpen;
+        const panel = document.getElementById('chatPanel');
+        panel.classList.toggle('hidden', !state.chatOpen);
+        if (state.chatOpen) {
+          state.unreadChat = 0;
+          document.getElementById('chatUnreadBadge').style.display = 'none';
+        }
+      });
+
+      document.getElementById('toggleMenuBtn').addEventListener('click', () => {
+        state.hudHidden = !state.hudHidden;
+        document.body.classList.toggle('hud-hidden', state.hudHidden);
+        document.getElementById('toggleMenuBtn').textContent = state.hudHidden ? '👁️ 메뉴 보기' : '👁️ 메뉴 숨기기';
+      });
+
+      document.getElementById('chatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('chatInput');
+        const txt = (input.value || '').trim();
+        if (!txt) return;
+        input.value = '';
+        const me = getMyHero();
+        const sender = me ? me.name : state.nickname;
+        const team = me ? me.team : state.selectedTeam;
+        addChatMessage(sender, txt, team);
+        if (state.channel) {
+          try {
+            state.channel.postMessage({ type: 'chat', sender, text: txt, team });
+          } catch (err) {}
+        }
+        aiChatReply(txt);
+      });
+
+      document.getElementById('openShopBtn').addEventListener('click', () => {
+        renderShop();
+        document.getElementById('shopModal').style.display = 'flex';
+      });
+
+      document.getElementById('closeShopBtn').addEventListener('click', () => {
+        document.getElementById('shopModal').style.display = 'none';
+      });
+
+      document.getElementById('closeHintBtn').addEventListener('click', () => {
+        document.getElementById('controlsHintPill').classList.add('hidden');
+      });
+
+      document.getElementById('backLobbyBtn').addEventListener('click', () => {
+        showLobbyHideGame();
+      });
+
+      // ================= MAIN LOOP =================
+      let lastTime = performance.now();
+      function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        updateGame(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.addEventListener('load', () => {
+        setupChannel('SOLO5V5');
+        initLobby();
+        requestAnimationFrame(gameLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
