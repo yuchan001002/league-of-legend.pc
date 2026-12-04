@@ -1,9 +1,10 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>소환사의 협곡 5:5 MOBA</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap');
 
@@ -35,6 +36,7 @@
       overflow: hidden;
       background: var(--bg-dark);
       color: var(--text-main);
+      touch-action: none;
     }
 
     .hidden {
@@ -49,6 +51,7 @@
       display: block;
       cursor: crosshair;
       z-index: 1;
+      touch-action: none;
     }
 
     /* ================= LOBBY OVERLAY ================= */
@@ -62,6 +65,7 @@
       justify-content: center;
       padding: 12px;
       overflow-y: auto;
+      touch-action: pan-y;
     }
 
     .lobby-card {
@@ -129,6 +133,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
     }
 
     .input-row {
@@ -148,6 +153,8 @@
       color: #fff;
       font-size: 13px;
       outline: none;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     .text-input:focus {
@@ -355,16 +362,62 @@
       letter-spacing: 0.4px;
     }
 
+    /* ================= BRAWL STARS FLOATING JOYSTICK ================= */
+    #brawlJoystickZone {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 50vw;
+      height: 100vh;
+      z-index: 16;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #brawlJoystickBase {
+      position: fixed;
+      width: 112px;
+      height: 112px;
+      margin-left: -56px;
+      margin-top: -56px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.42) 20%, rgba(56, 189, 248, 0.16) 72%, rgba(240, 201, 107, 0.34) 100%);
+      border: 2px solid rgba(240, 201, 107, 0.65);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.45), inset 0 0 14px rgba(56, 189, 248, 0.22);
+      pointer-events: none;
+      display: none;
+      z-index: 17;
+      transform: translate3d(0, 0, 0);
+    }
+
+    #brawlJoystickKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-top: -24px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 30%, #fff4c2, #f0c96b 65%, #b6862c 100%);
+      border: 2px solid rgba(11, 18, 32, 0.85);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      transform: translate3d(0px, 0px, 0);
+      will-change: transform;
+    }
+
     /* ================= IN-GAME HUD ================= */
     #hudLayer {
       position: fixed;
       inset: 0;
       z-index: 15;
       pointer-events: none;
+      touch-action: none;
     }
 
     .hud-interactive {
       pointer-events: auto;
+      touch-action: manipulation;
     }
 
     #topHudBar {
@@ -471,6 +524,7 @@
       flex-direction: column;
       gap: 3px;
       padding-right: 3px;
+      touch-action: pan-y;
     }
 
     .chat-line {
@@ -493,6 +547,8 @@
       color: #fff;
       font-size: 11px;
       outline: none;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     #chatSendBtn {
@@ -506,7 +562,7 @@
       cursor: pointer;
     }
 
-    /* Compact Minimap (112x112) */
+    /* Compact Minimap */
     #minimapWrap {
       position: fixed;
       bottom: 12px;
@@ -519,15 +575,6 @@
       overflow: hidden;
       z-index: 22;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
-    }
-
-    @media (max-width: 640px) {
-      #minimapWrap {
-        width: 104px;
-        height: 104px;
-        bottom: 84px;
-        right: 8px;
-      }
     }
 
     #minimapCanvas {
@@ -553,12 +600,6 @@
       gap: 6px;
       z-index: 21;
       max-width: 240px;
-    }
-
-    @media (max-width: 720px) {
-      #controlsHintPill {
-        display: none !important;
-      }
     }
 
     #controlsHintPill button {
@@ -670,12 +711,6 @@
       min-width: 108px;
     }
 
-    @media (max-width: 520px) {
-      .hero-mini-stats {
-        min-width: 82px;
-      }
-    }
-
     .stat-row-top {
       display: flex;
       align-items: center;
@@ -729,13 +764,6 @@
       overflow: hidden;
       transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
       touch-action: manipulation;
-    }
-
-    @media (max-width: 480px) {
-      .skill-btn {
-        width: 46px;
-        height: 52px;
-      }
     }
 
     .skill-btn:hover:not(.on-cooldown), .skill-btn.aiming {
@@ -794,6 +822,167 @@
       color: #f87171;
     }
 
+    /* ================= MOBILE-ONLY COMPACT HUD & MENUS ================= */
+    @media (max-width: 768px) {
+      #controlsHintPill {
+        display: none !important;
+      }
+
+      #topHudBar {
+        top: 6px;
+        left: 6px;
+        transform: none;
+        max-width: calc(100vw - 148px);
+        gap: 4px;
+        padding: 3px 7px;
+        border-radius: 10px;
+      }
+
+      .score-pill {
+        font-size: 10px;
+        gap: 2px;
+      }
+
+      #floatingToggleWrap {
+        top: 6px;
+        right: 6px;
+        gap: 3px;
+      }
+
+      #floatingToggleWrap .hud-mini-btn,
+      #topHudBar .hud-mini-btn {
+        font-size: 9.5px;
+        padding: 3px 6px;
+      }
+
+      #chatPanel {
+        top: 32px;
+        left: 6px;
+        width: min(192px, 50vw);
+        padding: 4px 5px;
+        border-radius: 8px;
+      }
+
+      #chatMessages {
+        height: 44px;
+        font-size: 9.5px;
+        line-height: 1.25;
+        margin-bottom: 3px;
+        gap: 2px;
+      }
+
+      #chatInput {
+        padding: 3px 5px;
+        font-size: 9.5px;
+        border-radius: 5px;
+      }
+
+      #chatSendBtn {
+        padding: 3px 6px;
+        font-size: 9.5px;
+        border-radius: 5px;
+      }
+
+      #minimapWrap {
+        width: 78px;
+        height: 78px;
+        bottom: 62px;
+        right: 6px;
+        border-radius: 8px;
+      }
+
+      #pingSelector {
+        top: 32px;
+        right: 6px;
+        padding: 5px;
+        gap: 4px;
+        border-radius: 9px;
+      }
+
+      .ping-choice-btn {
+        font-size: 9.5px;
+        padding: 4px 6px;
+      }
+
+      #bottomHud {
+        bottom: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100vw - 12px);
+        gap: 5px;
+        padding: 4px 6px;
+        border-radius: 11px;
+      }
+
+      .hero-mini-stats {
+        min-width: 64px;
+        gap: 2px;
+      }
+
+      .stat-row-top {
+        font-size: 9.5px;
+      }
+
+      .bar-track {
+        height: 5px;
+      }
+
+      .hero-mini-stats > div:last-child {
+        font-size: 8.5px !important;
+      }
+
+      .skill-bar {
+        gap: 3.5px;
+      }
+
+      .skill-btn {
+        width: 39px;
+        height: 43px;
+        border-radius: 8px;
+      }
+
+      .skill-key {
+        font-size: 8px;
+        top: 2px;
+        left: 3.5px;
+      }
+
+      .skill-icon {
+        font-size: 13px;
+        margin-top: 3px;
+      }
+
+      .skill-sub {
+        font-size: 7.5px;
+        max-width: 35px;
+        margin-top: 1px;
+      }
+
+      .skill-cd-mask {
+        font-size: 11px;
+      }
+
+      #skillTooltip {
+        bottom: 56px;
+        padding: 6px 9px;
+        font-size: 10px;
+      }
+
+      .shop-card {
+        padding: 11px;
+        max-height: 84vh;
+        overflow-y: auto;
+      }
+
+      .shop-grid {
+        gap: 5px;
+      }
+
+      .item-card {
+        padding: 7px;
+      }
+    }
+
     /* Shop Modal */
     #shopModal {
       position: fixed;
@@ -804,6 +993,7 @@
       align-items: center;
       justify-content: center;
       padding: 14px;
+      touch-action: pan-y;
     }
 
     .shop-card {
@@ -930,7 +1120,10 @@
         </div>
 
         <div class="lobby-box">
-          <h3><span>2. 방 코드 멀티플레이</span><span id="roomStatusTag" style="font-size:11px;color:#38bdf8;">대기 중</span></h3>
+          <h3>
+            <span>2. 방 코드 멀티플레이 (PeerJS)</span>
+            <span id="roomStatusTag" style="font-size:11px;color:#38bdf8;">대기 중</span>
+          </h3>
           <div class="room-actions">
             <button id="createRoomBtn" class="btn btn-gold" type="button">방 만들기</button>
             <input id="joinCodeInput" class="text-input" type="text" maxlength="6" placeholder="방 코드 6자리" style="text-transform:uppercase;max-width:130px;" />
@@ -954,6 +1147,12 @@
 
   <!-- IN-GAME HUD -->
   <div id="hudLayer" class="hidden">
+    <!-- Brawl Stars Floating Left-Half Multi-Touch Joystick Zone -->
+    <div id="brawlJoystickZone" aria-hidden="true"></div>
+    <div id="brawlJoystickBase" aria-hidden="true">
+      <div id="brawlJoystickKnob"></div>
+    </div>
+
     <div id="floatingToggleWrap" class="hud-interactive">
       <button id="togglePingBtn" class="hud-mini-btn" type="button">📍 핑</button>
       <button id="toggleChatBtn" class="hud-mini-btn" type="button">
@@ -988,7 +1187,7 @@
     </div>
 
     <div id="controlsHintPill" class="hud-interactive">
-      <span><b>WASD</b> 이동 · <b>좌클릭/Space</b> 평타 · <b>Q/E/R</b> 스킬 · <b>Alt+클릭</b> 핑</span>
+      <span><b>WASD/조이스틱</b> 이동 · <b>좌클릭/Space</b> 평타 · <b>Q/E/R</b> 스킬 · <b>Alt+클릭</b> 핑</span>
       <button id="closeHintBtn" type="button" title="닫기">✕</button>
     </div>
 
@@ -1355,6 +1554,11 @@
         clientId: 'p_' + Math.random().toString(36).slice(2, 8),
         lobbyPlayers: [],
         channel: null,
+        peer: null,
+        peerConns: new Map(),
+        hostConn: null,
+        isRoomHost: false,
+        lastNetSyncMs: 0,
 
         heroes: [],
         minions: [],
@@ -1377,6 +1581,15 @@
         camX: 0,
         camY: MID_Y - 400,
         keys: {},
+        joystick: {
+          active: false,
+          touchId: null,
+          originX: 0,
+          originY: 0,
+          dx: 0,
+          dy: 0,
+          maxRadius: 46
+        },
         mouseWorld: { x: 500, y: MID_Y },
         mouseScreen: { x: 0, y: 0 },
         aimingSkill: null,
@@ -1393,6 +1606,9 @@
       const ctx = canvas.getContext('2d');
       const minimapCanvas = document.getElementById('minimapCanvas');
       const mctx = minimapCanvas.getContext('2d');
+      const joystickZone = document.getElementById('brawlJoystickZone');
+      const joystickBase = document.getElementById('brawlJoystickBase');
+      const joystickKnob = document.getElementById('brawlJoystickKnob');
 
       let viewW = window.innerWidth;
       let viewH = window.innerHeight;
@@ -1436,7 +1652,316 @@
       window.addEventListener('resize', resizeCanvas);
       resizeCanvas();
 
-      // ================= LOBBY & MULTIPLAYER CHANNEL =================
+      // ================= BRAWL STARS FLOATING MULTI-TOUCH JOYSTICK =================
+      function resetBrawlJoystick() {
+        state.joystick.active = false;
+        state.joystick.touchId = null;
+        state.joystick.dx = 0;
+        state.joystick.dy = 0;
+        if (joystickKnob) {
+          joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+        }
+        if (joystickBase) {
+          joystickBase.style.display = 'none';
+        }
+      }
+
+      function updateJoystickVisual(rawX, rawY) {
+        const vx = rawX - state.joystick.originX;
+        const vy = rawY - state.joystick.originY;
+        const dist = Math.hypot(vx, vy);
+        const maxR = state.joystick.maxRadius;
+
+        if (dist < 4) {
+          state.joystick.dx = 0;
+          state.joystick.dy = 0;
+          joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+          return;
+        }
+
+        const clampedDist = Math.min(maxR, dist);
+        const ang = Math.atan2(vy, vx);
+        const kx = Math.cos(ang) * clampedDist;
+        const ky = Math.sin(ang) * clampedDist;
+        const norm = clampedDist / maxR;
+
+        state.joystick.dx = Math.cos(ang) * norm;
+        state.joystick.dy = Math.sin(ang) * norm;
+        joystickKnob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+      }
+
+      function findTrackedTouch(touchList, identifier) {
+        if (identifier === null || identifier === undefined || !touchList) return null;
+        for (let i = 0; i < touchList.length; i++) {
+          if (touchList[i].identifier === identifier) {
+            return touchList[i];
+          }
+        }
+        return null;
+      }
+
+      joystickZone.addEventListener('touchstart', (e) => {
+        if (!state.gameActive || state.screen !== 'game') return;
+        e.preventDefault();
+        if (state.joystick.active && state.joystick.touchId !== null) return;
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.clientX <= window.innerWidth * 0.52) {
+            state.joystick.active = true;
+            state.joystick.touchId = t.identifier;
+            state.joystick.originX = t.clientX;
+            state.joystick.originY = t.clientY;
+            state.joystick.dx = 0;
+            state.joystick.dy = 0;
+
+            joystickBase.style.left = `${t.clientX.toFixed(1)}px`;
+            joystickBase.style.top = `${t.clientY.toFixed(1)}px`;
+            joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+            joystickBase.style.display = 'block';
+            break;
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!state.joystick.active || state.joystick.touchId === null) return;
+        const tracked = findTrackedTouch(e.touches, state.joystick.touchId) || findTrackedTouch(e.changedTouches, state.joystick.touchId);
+        if (!tracked) return;
+        if (state.gameActive && state.screen === 'game') {
+          e.preventDefault();
+        }
+        updateJoystickVisual(tracked.clientX, tracked.clientY);
+      }, { passive: false });
+
+      function handleTouchRelease(e) {
+        if (!state.joystick.active || state.joystick.touchId === null) return;
+        const ended = findTrackedTouch(e.changedTouches, state.joystick.touchId);
+        if (ended) {
+          resetBrawlJoystick();
+        }
+      }
+
+      window.addEventListener('touchend', handleTouchRelease, { passive: true });
+      window.addEventListener('touchcancel', handleTouchRelease, { passive: true });
+      window.addEventListener('blur', () => {
+        resetBrawlJoystick();
+        state.keys = {};
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          resetBrawlJoystick();
+          state.keys = {};
+        }
+      });
+
+      // ================= LOBBY & PEERJS + BROADCAST MULTIPLAYER =================
+      function setRoomStatus(text, color) {
+        const tag = document.getElementById('roomStatusTag');
+        if (!tag) return;
+        tag.textContent = text;
+        tag.style.color = color || '#38bdf8';
+      }
+
+      function cleanupPeerConnections() {
+        state.peerConns.forEach((conn) => {
+          try { conn.close(); } catch (e) {}
+        });
+        state.peerConns.clear();
+        if (state.hostConn) {
+          try { state.hostConn.close(); } catch (e) {}
+          state.hostConn = null;
+        }
+        if (state.peer) {
+          try { state.peer.destroy(); } catch (e) {}
+          state.peer = null;
+        }
+      }
+
+      function broadcastRoomMessage(msg, excludePeerId) {
+        if (state.channel) {
+          try { state.channel.postMessage(msg); } catch (e) {}
+        }
+        if (state.isRoomHost) {
+          state.peerConns.forEach((conn, pid) => {
+            if (pid !== excludePeerId && conn.open) {
+              try { conn.send(msg); } catch (e) {}
+            }
+          });
+        } else if (state.hostConn && state.hostConn.open) {
+          try { state.hostConn.send(msg); } catch (e) {}
+        }
+      }
+
+      function handleIncomingRoomMessage(msg, fromPeerId) {
+        if (!msg || !msg.type) return;
+        if (msg.type === 'lobby_join') {
+          upsertLobbyPlayer(msg.player);
+          syncLobbyPresence();
+          if (state.isRoomHost) {
+            broadcastRoomMessage({ type: 'lobby_roster', players: state.lobbyPlayers });
+          }
+        } else if (msg.type === 'lobby_sync') {
+          upsertLobbyPlayer(msg.player);
+          if (state.isRoomHost) {
+            broadcastRoomMessage({ type: 'lobby_roster', players: state.lobbyPlayers }, fromPeerId);
+          }
+        } else if (msg.type === 'lobby_roster' && Array.isArray(msg.players)) {
+          msg.players.forEach((pl) => upsertLobbyPlayer(pl));
+        } else if (msg.type === 'start_match') {
+          if (!state.gameActive && state.screen === 'lobby') {
+            startMatch(true, false);
+          }
+        } else if (msg.type === 'chat') {
+          addChatMessage(msg.sender, msg.text, msg.team);
+          if (state.isRoomHost) {
+            broadcastRoomMessage(msg, fromPeerId);
+          }
+        } else if (msg.type === 'ping') {
+          receivePing(msg.ping, false);
+          if (state.isRoomHost) {
+            broadcastRoomMessage(msg, fromPeerId);
+          }
+        } else if (msg.type === 'hero_state' && msg.hero) {
+          applyRemoteHeroState(msg.hero);
+          if (state.isRoomHost) {
+            broadcastRoomMessage(msg, fromPeerId);
+          }
+        } else if (msg.type === 'hero_action') {
+          applyRemoteHeroAction(msg);
+          if (state.isRoomHost) {
+            broadcastRoomMessage(msg, fromPeerId);
+          }
+        }
+      }
+
+      function bindDataConnection(conn, isHostSide) {
+        const pid = conn.peer || ('peer_' + Math.random().toString(36).slice(2, 6));
+        if (isHostSide) {
+          state.peerConns.set(pid, conn);
+        } else {
+          state.hostConn = conn;
+        }
+
+        conn.on('open', () => {
+          setRoomStatus(isHostSide ? 'P2P 연결됨 (호스트)' : 'P2P 방 연결됨', '#4ade80');
+          const me = {
+            id: state.clientId,
+            name: state.nickname,
+            champ: state.selectedChamp,
+            team: state.selectedTeam
+          };
+          try {
+            conn.send({ type: 'lobby_join', player: me });
+          } catch (e) {}
+        });
+
+        conn.on('data', (data) => {
+          handleIncomingRoomMessage(data, pid);
+        });
+
+        conn.on('close', () => {
+          if (isHostSide) {
+            state.peerConns.delete(pid);
+          } else {
+            setRoomStatus('연결 끊김', '#f87171');
+          }
+        });
+
+        conn.on('error', () => {
+          setRoomStatus('연결 오류', '#f87171');
+        });
+      }
+
+      function initPeerRoom(code, asHost) {
+        cleanupPeerConnections();
+        state.isRoomHost = !!asHost;
+
+        if (typeof window.Peer !== 'function') {
+          setRoomStatus('로컬 동기화 모드', '#38bdf8');
+          return;
+        }
+
+        try {
+          const peerId = asHost
+            ? ('moba5v5_' + code)
+            : ('moba5v5_' + code + '_' + state.clientId);
+
+          const peer = new window.Peer(peerId, { debug: 0 });
+          state.peer = peer;
+
+          peer.on('open', () => {
+            if (asHost) {
+              setRoomStatus('방 대기 중 (P2P)', '#4ade80');
+            } else {
+              setRoomStatus('방 접속 중...', '#facc15');
+              const conn = peer.connect('moba5v5_' + code, { reliable: true });
+              bindDataConnection(conn, false);
+            }
+          });
+
+          peer.on('connection', (conn) => {
+            bindDataConnection(conn, true);
+          });
+
+          peer.on('error', (err) => {
+            if (!asHost && err && err.type === 'peer-unavailable') {
+              setRoomStatus('호스트 미발견(로컬)', '#fb923c');
+            } else {
+              setRoomStatus('로컬 동기화 활성', '#38bdf8');
+            }
+          });
+        } catch (e) {
+          setRoomStatus('로컬 동기화 활성', '#38bdf8');
+        }
+      }
+
+      function applyRemoteHeroState(remote) {
+        if (!remote || !remote.id || remote.id === state.myHeroId) return;
+        const target = state.heroes.find((h) => h.id === remote.id);
+        if (!target) return;
+        target.x = remote.x;
+        target.y = remote.y;
+        target.facing = remote.facing;
+        target.hp = remote.hp;
+        target.maxHp = remote.maxHp;
+        target.level = remote.level;
+        target.dead = !!remote.dead;
+      }
+
+      function applyRemoteHeroAction(msg) {
+        if (!msg || !msg.heroId || msg.heroId === state.myHeroId) return;
+        const actor = state.heroes.find((h) => h.id === msg.heroId);
+        if (!actor || actor.dead) return;
+        if (msg.action === 'aa') {
+          actor.aaCd = 0;
+          performBasicAttack(actor);
+        } else if (msg.action === 'skill' && msg.skillKey) {
+          actor.cds[msg.skillKey] = 0;
+          castSkill(actor, msg.skillKey, msg.aimX, msg.aimY);
+        }
+      }
+
+      function sendLocalHeroSync(me) {
+        if (!me || !state.gameActive) return;
+        const now = performance.now();
+        if (now - state.lastNetSyncMs < 85) return;
+        state.lastNetSyncMs = now;
+        broadcastRoomMessage({
+          type: 'hero_state',
+          hero: {
+            id: me.id,
+            x: Math.round(me.x),
+            y: Math.round(me.y),
+            facing: Number(me.facing.toFixed(2)),
+            hp: Math.round(me.hp),
+            maxHp: Math.round(me.maxHp),
+            level: me.level,
+            dead: me.dead
+          }
+        });
+      }
+
       function initLobby() {
         const grid = document.getElementById('champSelectGrid');
         grid.innerHTML = '';
@@ -1467,7 +1992,7 @@
         syncLobbyPresence();
       }
 
-      function setupChannel(code) {
+      function setupChannel(code, asHost) {
         if (state.channel) {
           try { state.channel.close(); } catch (e) {}
         }
@@ -1477,23 +2002,16 @@
         if ('BroadcastChannel' in window) {
           state.channel = new BroadcastChannel('moba_room_' + code);
           state.channel.onmessage = (ev) => {
-            const msg = ev.data;
-            if (!msg || !msg.type) return;
-            if (msg.type === 'lobby_join') {
-              upsertLobbyPlayer(msg.player);
-              syncLobbyPresence();
-            } else if (msg.type === 'lobby_sync') {
-              upsertLobbyPlayer(msg.player);
-            } else if (msg.type === 'start_match') {
-              if (!state.gameActive && state.screen === 'lobby') {
-                startMatch(true, false);
-              }
-            } else if (msg.type === 'chat') {
-              addChatMessage(msg.sender, msg.text, msg.team);
-            } else if (msg.type === 'ping') {
-              receivePing(msg.ping, false);
-            }
+            handleIncomingRoomMessage(ev.data, null);
           };
+        }
+
+        if (code !== 'SOLO5V5') {
+          initPeerRoom(code, !!asHost);
+        } else {
+          cleanupPeerConnections();
+          state.isRoomHost = false;
+          setRoomStatus('대기 중', '#38bdf8');
         }
 
         syncLobbyPresence();
@@ -1517,11 +2035,7 @@
           team: state.selectedTeam
         };
         upsertLobbyPlayer(me);
-        if (state.channel) {
-          try {
-            state.channel.postMessage({ type: 'lobby_sync', player: me });
-          } catch (e) {}
-        }
+        broadcastRoomMessage({ type: 'lobby_sync', player: me });
       }
 
       function renderLobbyPlayers() {
@@ -1543,6 +2057,8 @@
         const lobby = document.getElementById('lobbyOverlay');
         const hud = document.getElementById('hudLayer');
         const endModal = document.getElementById('endModal');
+
+        resetBrawlJoystick();
 
         if (lobby) {
           lobby.style.display = 'none';
@@ -1567,6 +2083,7 @@
         const endModal = document.getElementById('endModal');
 
         stopCurrentAlertSound();
+        resetBrawlJoystick();
         state.gameActive = false;
         state.screen = 'lobby';
         state.aimingSkill = null;
@@ -1583,7 +2100,7 @@
         }
       }
 
-      // ================= ROOM/TEAM CHAT (NO FRIEND CHAT) =================
+      // ================= ROOM/TEAM CHAT =================
       function addChatMessage(sender, text, team) {
         const box = document.getElementById('chatMessages');
         if (!box) return;
@@ -1680,6 +2197,7 @@
         state.pingMode = false;
         state.myHeroId = state.clientId;
         hideSkillTooltip();
+        resetBrawlJoystick();
 
         document.getElementById('pingSelector').style.display = 'none';
         document.getElementById('togglePingBtn').classList.remove('active-mode');
@@ -1777,12 +2295,10 @@
         hideLobbyShowGame();
         updateSkillBarLabels();
         spawnMinionWave();
-        addChatMessage('시스템', '협곡(3400×2300) 매치가 시작되었습니다! WASD 이동, 좌클릭/Space 평타, Q/E/R 스킬, Alt+클릭 핑!', 'system');
+        addChatMessage('시스템', '협곡(3400×2300) 매치가 시작되었습니다! WASD/조이스틱 이동, 좌클릭/Space 평타, Q/E/R 스킬, Alt+클릭 핑!', 'system');
 
-        if (!fromRemote && !isSoloQuick && state.channel) {
-          try {
-            state.channel.postMessage({ type: 'start_match' });
-          } catch (e) {}
+        if (!fromRemote && !isSoloQuick) {
+          broadcastRoomMessage({ type: 'start_match' });
         }
       }
 
@@ -1822,11 +2338,7 @@
         };
 
         receivePing(pingObj, true);
-        if (state.channel) {
-          try {
-            state.channel.postMessage({ type: 'ping', ping: pingObj });
-          } catch (e) {}
-        }
+        broadcastRoomMessage({ type: 'ping', ping: pingObj });
       }
 
       function receivePing(pingObj, isLocal) {
@@ -1990,6 +2502,7 @@
 
         if (victim.id && victim.id.startsWith('nexus_')) {
           addShake(15, 0.5);
+          resetBrawlJoystick();
           const myHero = getMyHero();
           const won = myHero && myHero.team !== victim.team;
           document.getElementById('endTitle').textContent = won ? '🏆 승리! VICTORY' : '💀 패배... DEFEAT';
@@ -2017,7 +2530,7 @@
         }
       }
 
-      function performBasicAttack(hero, targetOpt) {
+      function performBasicAttack(hero, targetOpt, fromRemote) {
         if (!hero || hero.dead || hero.aaCd > 0) return false;
         const target = targetOpt || findNearestEnemy(hero, hero.range + 65);
 
@@ -2025,6 +2538,10 @@
         hero.attackAnim = 0.24;
         if (target) {
           hero.facing = Math.atan2(target.y - hero.y, target.x - hero.x);
+        }
+
+        if (hero.isMe && !fromRemote) {
+          broadcastRoomMessage({ type: 'hero_action', heroId: hero.id, action: 'aa' });
         }
 
         const spec = CHAMPIONS[hero.champId];
@@ -2062,7 +2579,7 @@
         return true;
       }
 
-      function castSkill(hero, key, aimX, aimY) {
+      function castSkill(hero, key, aimX, aimY, fromRemote) {
         if (!hero || hero.dead) return false;
         if (blockIfOnCooldown(hero, key)) return false;
 
@@ -2087,6 +2604,17 @@
         hero.facing = angle;
         hero.cds[key] = sk.cd;
         hero.attackAnim = 0.32;
+
+        if (hero.isMe && !fromRemote) {
+          broadcastRoomMessage({
+            type: 'hero_action',
+            heroId: hero.id,
+            action: 'skill',
+            skillKey: key,
+            aimX: Math.round(tx),
+            aimY: Math.round(ty)
+          });
+        }
 
         if (sk.type === 'line') {
           const spd = key === 'R' ? 880 : 710;
@@ -2281,6 +2809,14 @@
               h.y += dy * moveSpeed * dt;
               h.facing = Math.atan2(dy, dx);
               h.walkPhase += dt * 11;
+            } else if (state.joystick.active && (state.joystick.dx !== 0 || state.joystick.dy !== 0)) {
+              const jx = state.joystick.dx;
+              const jy = state.joystick.dy;
+              const mag = Math.min(1, Math.hypot(jx, jy));
+              h.x += jx * moveSpeed * dt;
+              h.y += jy * moveSpeed * dt;
+              h.facing = Math.atan2(jy, jx);
+              h.walkPhase += dt * (6 + mag * 6);
             }
           } else {
             const enemy = findNearestEnemy(h, 450);
@@ -2320,6 +2856,7 @@
           const lerpFactor = Math.min(1, dt * 10);
           state.camX += (desiredX - state.camX) * lerpFactor;
           state.camY += (desiredY - state.camY) * lerpFactor;
+          sendLocalHeroSync(me);
         }
 
         state.minions.forEach((m) => {
@@ -3335,8 +3872,7 @@
       document.getElementById('createRoomBtn').addEventListener('click', () => {
         const code = Math.random().toString(36).substring(2, 8).toUpperCase();
         state.lobbyPlayers = [];
-        setupChannel(code);
-        document.getElementById('roomStatusTag').textContent = '방 생성됨';
+        setupChannel(code, true);
         toast(`새 방 코드 [${code}] 생성 완료!`);
       });
 
@@ -3347,21 +3883,16 @@
           return;
         }
         state.lobbyPlayers = [];
-        setupChannel(raw);
-        if (state.channel) {
-          try {
-            state.channel.postMessage({
-              type: 'lobby_join',
-              player: {
-                id: state.clientId,
-                name: state.nickname,
-                champ: state.selectedChamp,
-                team: state.selectedTeam
-              }
-            });
-          } catch (e) {}
-        }
-        document.getElementById('roomStatusTag').textContent = '참가 완료';
+        setupChannel(raw, false);
+        broadcastRoomMessage({
+          type: 'lobby_join',
+          player: {
+            id: state.clientId,
+            name: state.nickname,
+            champ: state.selectedChamp,
+            team: state.selectedTeam
+          }
+        });
         toast(`방 [${raw}]에 참가했습니다!`);
       });
 
@@ -3440,11 +3971,7 @@
         const sender = me ? me.name : state.nickname;
         const team = me ? me.team : state.selectedTeam;
         addChatMessage(sender, txt, team);
-        if (state.channel) {
-          try {
-            state.channel.postMessage({ type: 'chat', sender, text: txt, team });
-          } catch (err) {}
-        }
+        broadcastRoomMessage({ type: 'chat', sender, text: txt, team });
         aiChatReply(txt);
       });
 
@@ -3476,7 +4003,7 @@
       }
 
       window.addEventListener('load', () => {
-        setupChannel('SOLO5V5');
+        setupChannel('SOLO5V5', false);
         initLobby();
         requestAnimationFrame(gameLoop);
       });
@@ -3484,3 +4011,4 @@
   </script>
 </body>
 </html>
+          
