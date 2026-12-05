@@ -1374,20 +1374,22 @@
       }
 
       const PING_TYPES = {
-        danger: { id: 'danger', label: '주의/위험', icon: '⚠️', color: '#f87171', freq: 520 },
-        attack: { id: 'attack', label: '공격/집결', icon: '⚔️', color: '#fb923c', freq: 740 },
-        move:   { id: 'move',   label: '여기 이동', icon: '📍', color: '#38bdf8', freq: 620 },
-        mia:    { id: 'mia',    label: '적 실종',   icon: '❓', color: '#facc15', freq: 840 }
+        danger: { id: 'danger', label: '위험', icon: '⚠️', color: '#f87171', freq: 520 },
+        assist: { id: 'assist', label: '지원 요청', icon: '🆘', color: '#38bdf8', freq: 740 },
+        omw: { id: 'omw', label: '이동 중', icon: '🏃', color: '#4ade80', freq: 660 },
+        missing: { id: 'missing', label: '적 미아', icon: '❓', color: '#facc15', freq: 600 }
       };
 
-      // ================= 8 CHAMPIONS ROSTER =================
+      // ================= 8 CHAMPIONS ROSTER (1.82x HP SCALING) =================
+      const HP_SCALE_MULTIPLIER = 1.82;
       const CHAMPIONS = {
         garen: {
           id: 'garen',
           name: '가렌',
           role: '전사',
-          desc: '대검을 휘두르는 근접 기사. 높은 체력과 처형 궁극기 보유.',
-          hp: 760,
+          desc: '대검을 휘두르는 근접 기사. 높은 체력(1,383)과 처형 궁극기 보유.',
+          hp: Math.round(760 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 74,
           speed: 228,
           range: 92,
@@ -1404,8 +1406,9 @@
           id: 'lux',
           name: '럭스',
           role: '마법사',
-          desc: '빛의 지팡이를 다루는 원거리 포킹 마법사.',
-          hp: 580,
+          desc: '빛의 지팡이를 다루는 원거리 포킹 마법사. (체력 1,056)',
+          hp: Math.round(580 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 66,
           speed: 218,
           range: 265,
@@ -1422,8 +1425,9 @@
           id: 'zed',
           name: '제드',
           role: '암살자',
-          desc: '쌍수 그림자 단검으로 순식간에 폭딜을 넣는 암살자.',
-          hp: 620,
+          desc: '쌍수 그림자 단검으로 순식간에 폭딜을 넣는 암살자. (체력 1,128)',
+          hp: Math.round(620 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 82,
           speed: 248,
           range: 98,
@@ -1440,8 +1444,9 @@
           id: 'ashe',
           name: '애쉬',
           role: '원딜',
-          desc: '서리 활로 원거리에서 지속적으로 화살을 퍼붓는 궁수.',
-          hp: 590,
+          desc: '서리 활로 원거리에서 지속적으로 화살을 퍼붓는 궁수. (체력 1,074)',
+          hp: Math.round(590 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 76,
           speed: 226,
           range: 285,
@@ -1458,8 +1463,9 @@
           id: 'darius',
           name: '다리우스',
           role: '돌격전사',
-          desc: '거대한 전투 도끼로 적진을 학살하고 체력을 회복하는 폭군.',
-          hp: 780,
+          desc: '거대한 전투 도끼로 적진을 학살하고 체력을 회복하는 폭군. (체력 1,420)',
+          hp: Math.round(780 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 80,
           speed: 222,
           range: 96,
@@ -1476,8 +1482,9 @@
           id: 'ahri',
           name: '아리',
           role: '암살메이지',
-          desc: '여우 구슬과 혼령 질주로 기동성과 폭딜을 겸비한 구미호.',
-          hp: 585,
+          desc: '여우 구슬과 혼령 질주로 기동성과 폭딜을 겸비한 구미호. (체력 1,065)',
+          hp: Math.round(585 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 70,
           speed: 240,
           range: 260,
@@ -1494,8 +1501,9 @@
           id: 'leesin',
           name: '리 신',
           role: '기동전사',
-          desc: '음파와 용의 분노로 적을 타격하는 눈먼 수도승.',
-          hp: 685,
+          desc: '음파와 용의 분노로 적을 타격하는 눈먼 수도승. (체력 1,247)',
+          hp: Math.round(685 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 78,
           speed: 244,
           range: 90,
@@ -1512,8 +1520,9 @@
           id: 'jinx',
           name: '징크스',
           role: '폭파원딜',
-          desc: '미니건과 초강력 로켓포로 전장을 초토화하는 난폭한 원딜.',
-          hp: 575,
+          desc: '미니건과 초강력 로켓포로 전장을 초토화하는 난폭한 원딜. (체력 1,047)',
+          hp: Math.round(575 * HP_SCALE_MULTIPLIER),
+          hpPerLevel: Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: 79,
           speed: 228,
           range: 290,
@@ -2156,6 +2165,7 @@
           radius: 23,
           hp: spec.hp,
           maxHp: spec.hp,
+          hpPerLevel: spec.hpPerLevel || Math.round(68 * HP_SCALE_MULTIPLIER),
           ad: spec.ad,
           speed: spec.speed,
           range: spec.range,
@@ -2522,8 +2532,9 @@
         if (hero.xp >= need && hero.level < 18) {
           hero.xp -= need;
           hero.level += 1;
-          hero.maxHp += 68;
-          hero.hp = Math.min(hero.maxHp, hero.hp + 120);
+          const hpGain = hero.hpPerLevel || Math.round(68 * HP_SCALE_MULTIPLIER);
+          hero.maxHp += hpGain;
+          hero.hp = Math.min(hero.maxHp, hero.hp + Math.round(120 * HP_SCALE_MULTIPLIER));
           hero.ad += 7;
           spawnParticles(hero.x, hero.y, '#facc15', 16, 1.1);
           if (hero.isMe) toast(`레벨 업! Lv.${hero.level}`);
